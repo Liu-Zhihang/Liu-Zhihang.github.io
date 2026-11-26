@@ -1642,6 +1642,19 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="isotope projects-container row js-layout-row" style="position: relative; height: 0px;">
+                            <div class="col-12 isotope-item js-id-Demo" style="position: absolute; left: 0px; top: 0px;">
+                                <div class="col-lg-12 mb-5 view-showcase">
+                                    <div class="row align-items-center">
+                                        <div class="col-12 col-md-6">
+                                            <div class="section-subheading article-title mb-0 mt-0"><a href="./projects/terrain-aware-hip-assistance/index.html">Terrain-Aware Timing for Hip Exoskeleton Assistance</a></div>
+                                            <div class="article-style">We study how terrain depth and hip motion can inform the timing of exoskeleton assistance when a wearer approaches a stair or crosses a gap.</div>
+                                        </div>
+                                        <div class="col-12 col-md-6 order-first"><a href="./projects/terrain-aware-hip-assistance/index.html"><img src="./projects/terrain-aware-hip-assistance/media/research-card.webp" width="540" height="324" style="height:auto;" alt="Full-body illustration of a person wearing a hip exoskeleton on stairs" loading="lazy"></a></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div class="isotope projects-container row js-layout-row"
                             style="position: relative; height: 0px;">
                             <div class="col-12 isotope-item js-id-Swarm"
@@ -1915,6 +1928,15 @@
                         <h1 class="mb-0">News</h1>
                     </div>
                     <div class="col-12 col-lg-8">
+                        <div class="media stream-item view-compact mb-4">
+                            <div class="media-body">
+                                <div class="section-subheading article-title mb-0 mt-0"><a href="./projects/terrain-aware-hip-assistance/index.html#team">Second Prize at the 2026 University Exoskeleton Robotics Maker Challenge</a></div>
+                                <div class="article-style mt-2">Our Evolution Tech team won <strong>Second Prize</strong> in the Algorithm Track in Guangzhou. Our project studied how depth sensing and gait measurements can guide the timing of hip exoskeleton assistance.</div>
+                                <div class="stream-meta article-metadata mt-2"><time datetime="2026-11-26">November 26, 2026</time><span class="middot-divider"></span>Guangzhou, China</div>
+                                <div class="btn-links mt-2"><a class="btn btn-outline-primary btn-page-header btn-sm" href="./projects/terrain-aware-hip-assistance/index.html">Research project</a></div>
+                                <div class="mt-3"><a href="./projects/terrain-aware-hip-assistance/index.html#team"><img src="./projects/terrain-aware-hip-assistance/media/trophy.webp" alt="Second Prize trophy awarded to Evolution Tech" style="max-width:100%;max-height:250px;width:auto;border-radius:6px;display:block;" loading="lazy"></a></div>
+                            </div>
+                        </div>
                         <!-- AP-GARSS 2026 Best Oral Award and Travel Scholarship -->
                         <div class="media stream-item view-compact mb-4">
                             <div class="media-body">
@@ -2140,6 +2162,10 @@
                 });
             });
 
+            var linkedPage = window.location.hash.slice(1);
+            if (Array.from(links).some(function (link) { return link.dataset.page === linkedPage; })) {
+                initialPage = linkedPage;
+            }
             try {
                 if (window.location.hash) {
                     history.replaceState(null, '', window.location.pathname + window.location.search);

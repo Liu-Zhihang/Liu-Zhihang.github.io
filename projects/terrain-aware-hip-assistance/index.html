@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terrain-aware timing for hip exoskeleton assistance | Zhihang Liu</title>
+  <meta name="description" content="A study of how terrain depth and hip motion inform assistance timing during changes in walking terrain.">
+  <meta property="og:title" content="Terrain-aware timing for hip exoskeleton assistance">
+  <meta property="og:description" content="A study of how terrain depth and hip motion inform assistance timing during changes in walking terrain.">
+  <meta property="og:type" content="article">
+  <meta property="og:image" content="https://zhihangliu.cn/projects/terrain-aware-hip-assistance/media/cover.webp">
+  <meta property="og:image:alt" content="Illustration of a person wearing a hip exoskeleton on stairs">
+  <link rel="canonical" href="https://zhihangliu.cn/projects/terrain-aware-hip-assistance/">
+  <link rel="stylesheet" href="style.css">
+  <script src="gallery.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to project</a>
+  <header class="mast">
+    <div class="wrap mast-inner">
+      <a class="wordmark" href="../../index.html">Zhihang Liu</a>
+      <nav aria-label="Site navigation">
+        <a href="../../index.html#research">Research</a>
+        <a href="../../index.html#news">News</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main" class="wrap">
+    <header class="hero">
+      <div class="hero-copy">
+        <h1>Terrain-aware timing for hip exoskeleton assistance</h1>
+        <p class="byline">Zhihang Liu, Jinlin Wu, Zhihui Liu and Peng Chen</p>
+        <p class="affiliations">The Chinese University of Hong Kong<br>The Hong Kong University of Science and Technology (Guangzhou)</p>
+      </div>
+      <figure class="cover">
+        <img src="media/cover.webp" width="953" height="941" fetchpriority="high" alt="Full-body illustration of a person wearing a hip exoskeleton on stairs">
+        <figcaption>Illustration of the wearable system and its forward depth view.</figcaption>
+      </figure>
+    </header>
+
+    <section id="timing" class="section">
+      <h2>Background</h2>
+      <div class="prose">
+        <p>Wearable sensors can estimate joint loading and support assistance across a wide range of activities. Depth sensing adds information about the terrain before the wearer reaches it. The first step onto a stair remains a difficult case because the same step edge can be visible whether the person is about to climb, slow down or stop. We study how to use advance information about the terrain while timing assistance to the wearer’s movement. <a href="https://doi.org/10.1038/s41586-024-08157-7">Molinaro et al., <i>Nature</i> (2024)</a>. <a href="https://www.lorenzomasia.com/_files/ugd/f8ae33_eb19a0cc5ea84a2da7d4796d50200204.pdf">Tricomi et al., <i>IEEE Transactions on Robotics</i> (2025)</a>.</p>
+      </div>
+      <figure class="film">
+        <video controls playsinline preload="none" width="1080" height="450" poster="media/stair-timing.webp" aria-label="Simulated approaches to the same staircase at usual pace, at reduced speed and with a stop">
+          <source src="media/stair-timing.mp4" type="video/mp4">
+          <a href="media/stair-timing.mp4">Play simulated approaches to the same staircase at usual pace, at reduced speed and with a stop</a>
+        </video>
+        <figcaption>Simulated approaches to the same staircase at usual pace, at reduced speed and with a stop.</figcaption>
+      </figure>
+    </section>
+
+    <section id="controller" class="section">
+      <h2>Approach</h2>
+      <div class="prose">
+        <p>We developed a hip exoskeleton research prototype with a waist-mounted depth camera. Our controller uses the height profile ahead and recent motion at both hips to decide which mode of assistance is appropriate and when to issue the command. We tested the decision model on simulated changes in terrain and walking pace. In separate simulations, we used reinforcement learning to model muscle-driven gait and compared motor work across phases of the gait cycle.</p>
+      </div>
+      <div class="pair">
+        <div id="original-model">
+          <figure class="film">
+            <video controls playsinline preload="none" muted width="1032" height="778" poster="media/early-prototype.webp" aria-label="Digital model of the wearable system">
+              <source src="media/early-prototype.mp4" type="video/mp4">
+              <a href="media/early-prototype.mp4">Play digital model of the wearable system</a>
+            </video>
+            <figcaption>Digital model of the wearable system.</figcaption>
+          </figure>
+        </div>
+        <figure class="film">
+          <video controls playsinline preload="none" width="960" height="538" poster="media/sensor-streams.webp" aria-label="Simulated terrain-height and hip-angle traces during a stair approach">
+            <source src="media/sensor-streams.mp4" type="video/mp4">
+            <a href="media/sensor-streams.mp4">Play simulated terrain-height and hip-angle traces during a stair approach</a>
+          </video>
+          <figcaption>Simulated terrain-height and hip-angle traces during a stair approach.</figcaption>
+        </figure>
+      </div>
+      <details>
+        <summary>Additional transition simulations</summary>
+        <div class="pair">
+          <figure class="film">
+            <video controls playsinline preload="none" width="700" height="602" poster="media/same-gait.webp" aria-label="The same hip motion with a stair or gap ahead">
+              <source src="media/same-gait.mp4" type="video/mp4">
+              <a href="media/same-gait.mp4">Play the same hip motion with a stair or gap ahead</a>
+            </video>
+            <figcaption>The same hip motion with a stair or gap ahead.</figcaption>
+          </figure>
+          <figure class="film">
+            <video controls playsinline preload="none" width="960" height="208" poster="media/near-edge.webp" aria-label="Local height samples during three approaches to a staircase">
+              <source src="media/near-edge.mp4" type="video/mp4">
+              <a href="media/near-edge.mp4">Play local height samples during three approaches to a staircase</a>
+            </video>
+            <figcaption>Local height samples during three approaches to a staircase.</figcaption>
+          </figure>
+        </div>
+      </details>
+    </section>
+
+    <section id="findings" class="section">
+      <h2>Findings</h2>
+      <div class="prose">
+        <p>In held-out simulated sensor sequences, the controller issued more timely, terrain-appropriate commands and fewer commands during periods designated for waiting than a baseline using the same sensors. In a separate comparison at similar overall motor work, the depth-informed controller contributed more positive hip flexion work during the swing phase of gap crossing than the encoder-only controller. The overall difference in target-phase work across terrains was smaller.</p>
+        <p>The outdoor recordings show stair edges and changes in surface height reconstructed from wearable depth measurements.</p>
+      </div>
+      <div id="gaits" class="media-section">
+        <h3>Gait simulations</h3>
+        <div id="terrain-gallery" class="gallery">
+          <nav class="switches" aria-label="Select a terrain">
+            <a href="#replay-ascent" data-replay="ascent">Stair ascent</a>
+            <a href="#replay-descent" data-replay="descent">Stair descent</a>
+            <a href="#replay-level" data-replay="level">Level walking</a>
+            <a href="#replay-gap" data-replay="gap">Gap crossing</a>
+            <a href="#replay-uneven" data-replay="uneven">Uneven ground</a>
+          </nav>
+          <div id="replay-ascent" class="replay">
+            <figure class="film">
+              <video controls playsinline preload="none" width="960" height="476" poster="media/ascent.webp" aria-label="Stair ascent">
+                <source src="media/ascent.mp4" type="video/mp4">
+                <a href="media/ascent.mp4">Play stair ascent</a>
+              </video>
+              <figcaption>Stair ascent.</figcaption>
+            </figure>
+          </div>
+          <div id="replay-descent" class="replay">
+            <figure class="film">
+              <video controls playsinline preload="none" width="960" height="476" poster="media/descent.webp" aria-label="Stair descent">
+                <source src="media/descent.mp4" type="video/mp4">
+                <a href="media/descent.mp4">Play stair descent</a>
+              </video>
+              <figcaption>Stair descent.</figcaption>
+            </figure>
+          </div>
+          <div id="replay-level" class="replay">
+            <figure class="film">
+              <video controls playsinline preload="none" width="960" height="476" poster="media/level.webp" aria-label="Level walking">
+                <source src="media/level.mp4" type="video/mp4">
+                <a href="media/level.mp4">Play level walking</a>
+              </video>
+              <figcaption>Level walking.</figcaption>
+            </figure>
+          </div>
+          <div id="replay-gap" class="replay">
+            <figure class="film">
+              <video controls playsinline preload="none" width="960" height="476" poster="media/gap.webp" aria-label="Gap crossing">
+                <source src="media/gap.mp4" type="video/mp4">
+                <a href="media/gap.mp4">Play gap crossing</a>
+              </video>
+              <figcaption>Gap crossing.</figcaption>
+            </figure>
+          </div>
+          <div id="replay-uneven" class="replay">
+            <figure class="film">
+              <video controls playsinline preload="none" width="960" height="476" poster="media/uneven.webp" aria-label="Uneven ground">
+                <source src="media/uneven.mp4" type="video/mp4">
+                <a href="media/uneven.mp4">Play uneven ground</a>
+              </video>
+              <figcaption>Uneven ground.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </div>
+      <details>
+        <summary>Musculoskeletal simulations</summary>
+        <div class="triptych">
+          <figure class="film">
+            <video controls playsinline preload="none" width="514" height="602" poster="media/activation.webp" aria-label="Simulated muscle activation in level walking">
+              <source src="media/activation.mp4" type="video/mp4">
+              <a href="media/activation.mp4">Play simulated muscle activation in level walking</a>
+            </video>
+            <figcaption>Simulated muscle activation in level walking.</figcaption>
+          </figure>
+          <figure class="film">
+            <video controls playsinline preload="none" width="736" height="560" poster="media/ascent-recruitment.webp" aria-label="Model-estimated muscle recruitment during stair ascent">
+              <source src="media/ascent-recruitment.mp4" type="video/mp4">
+              <a href="media/ascent-recruitment.mp4">Play model-estimated muscle recruitment during stair ascent</a>
+            </video>
+            <figcaption>Model-estimated muscle recruitment during stair ascent.</figcaption>
+          </figure>
+          <figure class="film">
+            <video controls playsinline preload="none" width="736" height="560" poster="media/gap-recruitment.webp" aria-label="Model-estimated muscle recruitment during gap crossing">
+              <source src="media/gap-recruitment.mp4" type="video/mp4">
+              <a href="media/gap-recruitment.mp4">Play model-estimated muscle recruitment during gap crossing</a>
+            </video>
+            <figcaption>Model-estimated muscle recruitment during gap crossing.</figcaption>
+          </figure>
+        </div>
+      </details>
+      <details>
+        <summary>Controller and gait training in simulation</summary>
+        <div class="pair">
+          <figure class="film">
+            <video controls playsinline preload="none" width="960" height="454" poster="media/muscle-training.webp" aria-label="Training a muscle-driven gait model">
+              <source src="media/muscle-training.mp4" type="video/mp4">
+              <a href="media/muscle-training.mp4">Play training a muscle-driven gait model</a>
+            </video>
+            <figcaption>Training a muscle-driven gait model.</figcaption>
+          </figure>
+          <figure class="film">
+            <video controls playsinline preload="none" width="960" height="458" poster="media/device-training.webp" aria-label="Training bilateral hip assistance across terrains">
+              <source src="media/device-training.mp4" type="video/mp4">
+              <a href="media/device-training.mp4">Play training bilateral hip assistance across terrains</a>
+            </video>
+            <figcaption>Training bilateral hip assistance across terrains.</figcaption>
+          </figure>
+        </div>
+      </details>
+      <div id="field" class="field">
+        <h3>Field recordings</h3>
+        <div class="field-grid">
+          <figure class="film">
+            <video controls playsinline preload="none" width="1200" height="258" poster="media/field-top.webp" aria-label="Camera view, depth image and reconstructed terrain elevation">
+              <source src="media/field-top.mp4" type="video/mp4">
+              <a href="media/field-top.mp4">Play camera view, depth image and reconstructed terrain elevation</a>
+            </video>
+            <figcaption>Camera view, depth image and reconstructed terrain elevation.</figcaption>
+          </figure>
+          <figure class="film">
+            <video controls playsinline preload="none" width="900" height="552" poster="media/field-depth.webp" aria-label="Depth observations and candidate foothold regions">
+              <source src="media/field-depth.mp4" type="video/mp4">
+              <a href="media/field-depth.mp4">Play depth observations and candidate foothold regions</a>
+            </video>
+            <figcaption>Depth observations and candidate foothold regions.</figcaption>
+          </figure>
+          <figure class="film">
+            <video controls playsinline preload="none" width="480" height="640" poster="media/wearer.webp" aria-label="Outdoor stair trial with the wearable prototype">
+              <source src="media/wearer.mp4" type="video/mp4">
+              <a href="media/wearer.mp4">Play outdoor stair trial with the wearable prototype</a>
+            </video>
+            <figcaption>Outdoor stair trial with the wearable prototype.</figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section id="team" class="section award">
+      <img src="media/trophy.webp" width="600" height="800" loading="lazy" alt="Second Prize trophy from the 2026 University Exoskeleton Robotics Maker Challenge">
+      <div>
+        <h2>Competition recognition</h2>
+        <p>Evolution Tech received Second Prize in the Algorithm Track at the 2026 University Exoskeleton Robotics Maker Challenge in Guangzhou.</p>
+      </div>
+    </section>
+
+    <section class="section publication" id="publication">
+      <h2>Publication</h2>
+      <p>A manuscript is in preparation.</p>
+    </section>
+  </main>
+  <footer><div class="wrap"><a href="../../index.html#research">Back to Research</a></div></footer>
+</body>
+</html>
