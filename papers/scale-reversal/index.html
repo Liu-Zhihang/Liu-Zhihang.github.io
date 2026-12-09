@@ -14,7 +14,7 @@
   <meta name="citation_author" content="Wu, Jinlin">
   <meta name="citation_author" content="Li, Hao">
   <meta name="citation_publication_date" content="2026/12/09">
-  <meta name="citation_online_date" content="2026/12/09">
+  <meta name="citation_online_date" content="2026/12/10">
   <meta name="citation_technical_report_institution" content="The Chinese University of Hong Kong; National University of Singapore">
   <meta name="citation_pdf_url" content="https://zhihangliu.cn/papers/scale-reversal/scale-reversal-working-paper-2026.pdf">
   <meta name="citation_abstract_html_url" content="https://zhihangliu.cn/papers/scale-reversal/">
@@ -30,32 +30,18 @@
 
   <style>
     :root {
-      --bg: #ffffff;
-      --surface: #f8fafc;
-      --border: #e2e8f0;
-      --text: #1e293b;
-      --muted: #475569;
-      --subtle: #64748b;
-      --accent: #1565c0;
-      --accent-hover: #0d47a1;
-      --badge-bg: #eff6ff;
-      --badge-text: #1d4ed8;
-      --code-bg: #f1f5f9;
-    }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0f172a;
-        --surface: #1e293b;
-        --border: #334155;
-        --text: #f1f5f9;
-        --muted: #cbd5e1;
-        --subtle: #94a3b8;
-        --accent: #60a5fa;
-        --accent-hover: #93c5fd;
-        --badge-bg: #1e3a5f;
-        --badge-text: #93c5fd;
-        --code-bg: #0b1220;
-      }
+      --bg: #000000;
+      --surface: #0f0f0f;
+      --border: #262626;
+      --border-hover: #737373;
+      --text: #f5f5f5;
+      --muted: #d4d4d4;
+      --subtle: #8c8c8c;
+      --accent: #ffffff;
+      --accent-hover: #e5e5e5;
+      --badge-bg: #171717;
+      --badge-text: #e5e5e5;
+      --code-bg: #0a0a0a;
     }
     * { box-sizing: border-box; }
     body {
@@ -79,9 +65,10 @@
       padding-bottom: 0.9rem;
       border-bottom: 1px solid var(--border);
       font-size: 0.94rem;
+      color: var(--subtle);
     }
     .topbar a {
-      color: var(--accent);
+      color: var(--text);
       text-decoration: none;
       font-weight: 500;
     }
@@ -99,6 +86,7 @@
       border-radius: 999px;
       background: var(--badge-bg);
       color: var(--badge-text);
+      border: 1px solid var(--border);
       font-size: 0.82rem;
       font-weight: 600;
       letter-spacing: 0.01em;
@@ -113,20 +101,29 @@
       line-height: 1.28;
       letter-spacing: -0.01em;
       font-weight: 700;
+      color: #ffffff;
     }
     .authors {
       font-size: 1.04rem;
       margin-bottom: 0.55rem;
+      color: var(--muted);
     }
-    .authors strong { color: var(--text); }
+    .authors strong { color: #ffffff; }
     .affiliations {
       font-size: 0.88rem;
-      color: var(--muted);
+      color: var(--subtle);
       margin: 0 0 1.4rem;
       padding-left: 0;
       list-style: none;
     }
     .affiliations li { margin-bottom: 0.22rem; }
+    .affiliations code {
+      color: var(--muted);
+      background: var(--surface);
+      padding: 0.1rem 0.35rem;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+    }
     .actions {
       display: flex;
       flex-wrap: wrap;
@@ -139,26 +136,29 @@
       gap: 0.4rem;
       padding: 0.52rem 0.95rem;
       border-radius: 6px;
-      border: 1px solid var(--accent);
-      color: var(--accent);
-      background: transparent;
+      border: 1px solid #404040;
+      color: var(--text);
+      background: var(--surface);
       font-size: 0.9rem;
       font-weight: 500;
       text-decoration: none;
       cursor: pointer;
-      transition: background 0.15s ease, color 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover {
-      background: var(--accent);
+      background: #1f1f1f;
+      border-color: var(--accent);
       color: #ffffff;
     }
     .btn-primary {
-      background: var(--accent);
-      color: #ffffff;
+      background: #ffffff;
+      border-color: #ffffff;
+      color: #000000;
     }
     .btn-primary:hover {
       background: var(--accent-hover);
       border-color: var(--accent-hover);
+      color: #000000;
     }
     section {
       margin-bottom: 2.2rem;
@@ -168,6 +168,7 @@
       margin: 0 0 0.75rem;
       padding-bottom: 0.35rem;
       border-bottom: 1px solid var(--border);
+      color: #ffffff;
     }
     .abstract-box {
       background: var(--surface);
@@ -175,19 +176,23 @@
       border-radius: 8px;
       padding: 1.2rem 1.35rem;
       text-align: justify;
+      color: var(--muted);
     }
     .keywords {
       margin-top: 0.85rem;
       font-size: 0.9rem;
-      color: var(--muted);
+      color: var(--subtle);
     }
+    .keywords strong { color: var(--text); }
     .highlights {
       margin: 0;
       padding-left: 1.25rem;
+      color: var(--muted);
     }
     .highlights li {
       margin-bottom: 0.6rem;
     }
+    .highlights strong { color: #ffffff; }
     figure {
       margin: 0;
       background: var(--surface);
@@ -205,9 +210,10 @@
     figcaption {
       margin-top: 0.75rem;
       font-size: 0.86rem;
-      color: var(--muted);
+      color: var(--subtle);
       line-height: 1.55;
     }
+    figcaption strong { color: var(--text); }
     .cite-card {
       position: relative;
       background: var(--code-bg);
@@ -221,7 +227,7 @@
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.84rem;
       line-height: 1.55;
-      color: var(--text);
+      color: var(--muted);
     }
     .copy-bar {
       display: flex;
@@ -235,20 +241,22 @@
       padding: 0.28rem 0.7rem;
       font-size: 0.82rem;
       border-radius: 5px;
-      border: 1px solid var(--border);
-      background: var(--bg);
+      border: 1px solid #404040;
+      background: var(--surface);
       color: var(--text);
       cursor: pointer;
     }
     .copy-btn:hover {
-      border-color: var(--accent);
-      color: var(--accent);
+      border-color: #ffffff;
+      background: #1f1f1f;
     }
     .apa-cite {
       margin-top: 0.9rem;
       font-size: 0.92rem;
-      color: var(--muted);
+      color: var(--subtle);
     }
+    .apa-cite strong { color: var(--text); }
+    .apa-cite a { color: var(--text); text-decoration: underline; }
     footer {
       margin-top: 3rem;
       padding-top: 1.2rem;
@@ -260,7 +268,8 @@
       flex-wrap: wrap;
       gap: 0.5rem;
     }
-    footer a { color: var(--accent); text-decoration: none; }
+    footer a { color: var(--muted); text-decoration: none; }
+    footer a:hover { color: #ffffff; text-decoration: underline; }
   </style>
 </head>
 <body>
@@ -273,7 +282,7 @@
     <header>
       <div class="badge-row">
         <span class="badge">Working Paper</span>
-        <span class="date-label">December 2026 &middot; Preprint</span>
+        <span class="date-label">December 2026 &middot; Full Preprint + Supplementary Information</span>
       </div>
       <h1>Rethinking uncertain geographic context and scale in urban trajectory data through hybrid quantum range queries</h1>
       <div class="authors">
@@ -290,17 +299,17 @@
       </ul>
 
       <div class="actions">
-        <a class="btn btn-primary" href="./scale-reversal-working-paper-2026.pdf" target="_blank" rel="noopener">Download PDF (Working Paper)</a>
+        <a class="btn btn-primary" href="./scale-reversal-working-paper-2026.pdf" target="_blank" rel="noopener">Download PDF (Full Paper + SI)</a>
         <a class="btn" href="./cite.bib" download="liu2026scalereversal.bib">Download BibTeX (.bib)</a>
         <a class="btn" href="https://github.com/Liu-Zhihang/scale-reversal" target="_blank" rel="noopener">Code &amp; Evidence (scale-reversal)</a>
-        <a class="btn" href="https://pypi.org/project/qrange/" target="_blank" rel="noopener">Library (qrange / qrq v0.2.0)</a>
+        <a class="btn" href="https://pypi.org/project/qrange/" target="_blank" rel="noopener">Library (qrange / qrq v0.3.0)</a>
       </div>
     </header>
 
     <section>
       <h2>Abstract</h2>
       <div class="abstract-box">
-        Spatiotemporal range queries retrieve trajectory records within a chosen place and period for urban traffic and environmental analyses. Hybrid quantum algorithms promise to reduce retrieval work, yet under the uncertain geographic context problem (UGCoP) the query window also defines the operational analytical background. Using 101 million trajectory records across 13 cities, we benchmarked hybrid quantum filtering against the cheapest tested classical-led route preparing the identical coherent state under declared logical operation prices rather than hardware runtimes. Quantum filtering cost a median 33 times more overall, yet enlarging the window reversed cost ordering in 1,060 adjacent-scale pairs across 11 cities (median quantum-to-classical ratio falling from 3.9 to 0.46), concentrating in continuous fleets and polycentric transit and commercial nodes while persisting across all 45 price combinations. Leave-one-day-out rules minimising relative quantum-to-classical ratio versus absolute quantum cost chose different windows in 41 of 77 comparable folds, raising reconstruction error in several speed fleets (+57.8% in Rio de Janeiro; +39.7% in San Francisco), lowering error in others (&minus;11.5% in Rome), or cutting target coverage to 58&ndash;76% by disproportionately dropping secondary streets far from arterials and functional centres. In mobile monitoring, micro-cell declustering and Gaussian spatiotemporal kernels reversed or neutralised unweighted penalties in Jinan because narrow kernels assigned only 3.4% weight to added distant records, whereas fleet speed penalties persisted. For unweighted classical means, static subtree aggregates cost a median 1.15% of quantum state preparation. Relative quantum advantage, absolute cost and contextual suitability are distinct objectives requiring task-first validation.
+        Spatiotemporal range queries retrieve trajectory records within a chosen place and period for urban traffic and environmental analyses. Hybrid quantum algorithms promise to reduce retrieval work, yet under the uncertain geographic context problem (UGCoP) the query window also defines the operational analytical background. Using 101 million trajectory records across 13 cities, we benchmarked hybrid quantum query against the cheapest tested classical-led route preparing the identical coherent state under declared logical operation prices rather than hardware runtimes. Quantum filtering cost a median 33 times more overall, yet enlarging the window reversed cost ordering in 1,060 adjacent-scale pairs across 11 cities (median quantum-to-classical ratio falling from 3.9 to 0.46), concentrating in continuous fleets and polycentric transit and commercial nodes while persisting across all 45 price combinations. Moreover, leave-one-day-out rules minimising relative quantum-to-classical ratio versus absolute quantum cost chose different windows in 41 of 77 comparable folds. On the one hand, cost-led hybrid quantum query selection raises reconstruction error in several speed fleets (+57.8% in Rio de Janeiro; +39.7% in San Francisco) or cuts target coverage to 58&ndash;76% by disproportionately dropping secondary streets far from arterials and functional centres. On the other hand, it can also lower error in others (&minus;11.5% in Rome). In mobile monitoring, micro-cell declustering and Gaussian spatiotemporal kernels reversed or neutralised unweighted penalties in Jinan because narrow kernels assigned only 3.4% weight to added distant records, whereas fleet speed penalties persisted. For unweighted classical means, static subtree aggregates cost a median 1.15% of quantum state preparation. For future urban applications, relative quantum advantage, absolute cost and contextual suitability are distinct objectives requiring task-first validation.
       </div>
       <div class="keywords">
         <strong>Keywords:</strong> urban mobility &middot; quantum range query &middot; scale reversal &middot; geographic context &middot; observation coverage &middot; quantum urbanism
