@@ -1,6 +1,7 @@
 // The browser projects the observed grid endpoints and the actual tract meshes on every camera change.
 const space = (() => {
   const surface=document.querySelector('#terrain'), overlay=document.querySelector('#draw');
+  const surround=document.querySelector('#surround'), backdrop=surround.getContext('2d');
   const gl=surface.getContext('webgl2',{alpha:true,antialias:true});
   const ctx=overlay.getContext('2d');
   const ground=[...document.querySelectorAll('#ground img')];
@@ -8,37 +9,47 @@ const space = (() => {
   const peak=Math.max(...Object.values(networks).flatMap(d=>d.arcs.map(a=>Math.abs(a[4]))));
   let w,h,ratio,angle=0,pitch=0,zoom=1,drag=null,marks=[],camera,custom,frame,ticket;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const mobile=()=>w<760;
+  const mobile=()=>w<950;
   function resize(width,height){
-    w=width; h=height; ratio=Math.min(2,Math.max(1,devicePixelRatio));
-    for(const c of [surface,overlay]){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}
-    ctx.setTransform(ratio,0,0,ratio,0,0);flow.resize(w,h,ratio);
+    w=width; h=height; ratio=Math.min(2,Math.max(1,devicePixelRatio),Math.sqrt(7500000/(w*h)));
+    for(const c of [surface,overlay,surround]){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}
+    ctx.setTransform(ratio,0,0,ratio,0,0);backdrop.setTransform(ratio,0,0,ratio,0,0);flow.resize(w,h,ratio);
   }
   function clean(){
     flow.clear();ctx.clearRect(0,0,w,h);marks=[];camera=null;
-    surface.hidden=true;ground.forEach(el=>el.hidden=true);
+    surround.hidden=true;surface.hidden=true;ground.forEach(el=>el.hidden=true);
   }
   function network(city,view,i=0,progress=1){
     const small=mobile(),dual=view==='dual',open=view==='open',home=view==='home';
     const plane=ground[i],map=networks[city];
-    let [cx,cy,width,elev,yaw,gain]=small?[w*.5,h*(home?.54:open?.59:view==='atlas'?.448:.51),w*1.06,38,12,city==='detroit'?387:163]:
-      home?[710,527,1280,25,12,1060]:open?[960,496,1280,34,-18,1340]:dual?[i?1080:354,456,i?548:650,39,10,265]:[930,480,998,32,12,city==='detroit'?940:325];
+    const aspect=w/h, tall=aspect<1.32;
+    const cityGain=city==='detroit'?1:.36;
+    const look={
+      home:[w*.495,h*.599,Math.max(w*1.12,h*1.70),clamp(36/aspect,12,36),12,h*1.28],
+      open:[w*(tall?.71:.678),h*.546,Math.max(w*.99,h*1.37),clamp(43/aspect,14,40),-18,h*1.48],
+      dual:[w*(i?.75:.25),h*.507,Math.min(w*(i?.396:.478),h*(i?.84:.94)),clamp(58/aspect,20,46),10,h*.297],
+      atlas:[w*(tall?.71:.66),h*.515,Math.max(w*.72,h*.94),clamp(48/aspect,16,40),12,h*1.04*cityGain]
+    };
+    const compact=[w*.5,h*(home?.525:open?.56:view==='atlas'?.45:.51),Math.max(w*1.3,h*.72),clamp(32/Math.max(.65,aspect),22,45),12,Math.min(h*.46,w*.97)*(city==='detroit'?1:.42)];
+    let [cx,cy,width,elev,yaw,gain]=small?compact:look[view];
     if(progress<1&&!small){
-      const start=open?[710,527,1280,25,12,1060]:i?[1910,466,605,39,10,265]:[960,496,1280,34,-18,1340];
+      const start=open?look.home:i?[w*1.34,h*.52,w*.42,39,10,h*.29]:look.open;
       [cx,cy,width,elev,yaw,gain]=[cx,cy,width,elev,yaw,gain].map((v,j)=>start[j]+(v-start[j])*progress);
     }
-    const a=rad*clamp(elev+pitch,12,84),b=rad*(yaw+angle),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
-    const focal=small?w*2.6:2350;
+    const a=rad*clamp(elev+pitch,10,84),b=rad*(yaw+angle),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
+    const focal=Math.max(width*1.82,h*1.4);
     width*=zoom;gain*=zoom;
     // Image north is -Y in CSS. Perspective and origin match the arc projector below.
     plane.hidden=false;
-    if(plane.dataset.city!==city){plane.src=`data/${city}.webp`;plane.dataset.city=city}
-    Object.assign(plane.style,{width:width+'px',height:width/1.2+'px',left:(cx-width/2)+'px',top:(cy-width/2.4)+'px',transform:`perspective(${focal}px) rotateX(${90-a/rad}deg) rotateZ(${-b/rad}deg)`});
-    overlay.style.maskImage=view==='atlas'&&small?'linear-gradient(transparent 20%,black 27%,black 54%,transparent 62%)':small?'linear-gradient(transparent 25%, black 39%,black 67%,transparent 76%)':dual?'linear-gradient(transparent 22%,black 29%,black 67%,transparent 75%)':'linear-gradient(transparent 8%,black 25%,black 78%,transparent 89%)';
+    if(plane.dataset.city!==city){plane.src=`data/${city}-night.webp`;plane.dataset.city=city}
+    const span=width*1.75;
+    Object.assign(plane.style,{width:span+'px',height:span/1.2+'px',left:(cx-span/2)+'px',top:(cy-span/2.4)+'px',transform:`perspective(${focal}px) rotateX(${90-a/rad}deg) rotateZ(${-b/rad}deg)`});
+    // Fade at the type zones, without a rectangular crop around the data.
+    overlay.style.maskImage=small?(view==='atlas'?'linear-gradient(transparent 19%,black 28% 53%,transparent 63%)':'linear-gradient(transparent 22%,black 37% 65%,transparent 79%)'):dual?'linear-gradient(transparent 17%,black 29% 67%,transparent 79%)':'linear-gradient(transparent 3%,black 23% 81%,transparent 100%)';
     const protect=!small&&(view==='atlas'||open);
-    if(protect) overlay.style.maskImage+=',linear-gradient(to right,transparent 26%,black 36%)';
-    const lo=dual?(i?720:0):protect?376:0,hi=dual&&!i?1440-720*progress:w;
-    const top=small?h*(home?.295:view==='atlas'?.217:.293):home?223:dual?202:85,btm=small?h*(view==='atlas'?.61:.755):dual?668:796;
+    if(protect)overlay.style.maskImage+=`,linear-gradient(to right,transparent ${tall?30:20}%,black ${tall?48:37}%)`;
+    const lo=dual&&i?w/2:0,hi=dual&&!i?w*(1-progress/2):w;
+    const top=0,btm=h;
     ctx.save();ctx.beginPath();ctx.rect(lo,top,hi-lo,btm-top);ctx.clip();
     const paths=[new Path2D(),new Path2D()], tracks=[];
     const glowScale=small||dual?.73:1;
@@ -78,7 +89,7 @@ const space = (() => {
       for(const idx of [0,2*samples]){
         ctx.beginPath();ctx.arc(xy[idx],xy[idx+1],glowScale*(bright?1.48+weight:.78),0,Math.PI*2);ctx.fill();
       }
-      tracks.push({xy,tint:sign,bright,radius:glowScale*Math.sqrt(bloom)*(bright?8.6+weight*6:5.5),offset:(j*.61803398875)%1});
+      tracks.push({xy,tint:sign,bright,radius:glowScale*Math.sqrt(bloom)*(bright?8.6+weight*6:5.5),offset:(j*.61803398875)%1,hop:flow.depth(city,j),weight});
     }
     ctx.globalCompositeOperation='lighter';
     paths.forEach((path,n)=>{
@@ -160,8 +171,13 @@ const space = (() => {
   }
   function relief(id,view,mix=1,focus=[],lens=null){
     const features=maps[id].features;
-    let [cx,cy,width,elev,yaw,gain]=mobile()?[w*.49,h*(view==='pair'?.456:view==='atlas'?.457:view==='open'?.542:.565),w*.9,34,-10,w*.04]:
-      view==='bridge'?[722,584,1129,20,-4,34]:view==='pair'?[735,475,627,57,36,17]:view==='atlas'?[916,466,896,44,19,40]:[897,448,998,31,-13,52];
+    const tall=w/h<1.25;
+    const size=Math.min(w*(tall?.71:.75),h*1.36);
+    let [cx,cy,width,elev,yaw,gain]=mobile()?
+      [w*.49,h*(view==='pair'?.456:view==='atlas'?.457:view==='open'?.542:.565),Math.min(w*.95,h*.69),34,-10,Math.min(w*.041,h*.024)]:
+      view==='pair'?[w*.51,h*.526,Math.min(w*.49,h*.74),52,36,Math.min(w*.012,h*.019)]:
+      view==='atlas'?[w*.641,h*.492,size,clamp(56*h/w,22,47),19,Math.min(w*.029,h*.045)]:
+      [w*(tall?.655:.625),h*.508,size,clamp(45*h/w,14,41),-13,Math.min(w*.039,h*.058)];
     if(lens)[cx,cy,width,elev,yaw,gain]=lens;
     if(view==='atlas'){width*=.95;gain*=.76}
     const a=rad*clamp(elev+pitch,10,89),b=rad*(yaw+angle),ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);
@@ -169,6 +185,20 @@ const space = (() => {
     const project=([x,y],z=0)=>[cx+(x*cb-y*sb)*width/10000,cy-(y*cb+x*sb)*width/10000*sa-z*gain*ca];
     const height=f=>f[1]?f[1][0]*(1-mix)+f[1][1]*mix:0;
     transform={cb,sb,sa,ca,cx,cy,width,gain,mix,selected:features.findIndex(f=>f[0]===focus[0])+1};
+    if(!lens && window.countyFrame?.[id]){
+      surround.hidden=false;backdrop.clearRect(0,0,w,h);
+      backdrop.strokeStyle='#30495c';backdrop.lineWidth=.88;
+      for(const ring of countyFrame[id]){
+        backdrop.beginPath();for(let i=0;i<ring.length;i+=2)backdrop.lineTo(...project([ring[i],ring[i+1]]));backdrop.stroke();
+      }
+      // Connect each estimated roof to its location on the zero plane. Unestimated tracts remain unlit.
+      for(const f of features){
+        if(!f[1])continue;
+        const value=height(f),point=project(f[2]);
+        backdrop.strokeStyle=value>0?'#429af548':'#f6508048';backdrop.beginPath();backdrop.moveTo(...point);backdrop.lineTo(...project(f[2],value));backdrop.stroke();
+        flight.glow(backdrop,...point,2+Math.min(8,Math.abs(value)*2),value>0?blue:rose);
+      }
+    }
     camera={project,height,features};
     if(gl){surface.hidden=false;upload(features);paint(false,!!lens?.[6])}
     else{

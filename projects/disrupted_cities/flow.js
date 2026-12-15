@@ -34,32 +34,74 @@ const flow = (() => {
     toggle.textContent=playing?(zh?'暂停流光':'Pause flow'):(zh?'播放流光':'Play flow');
     toggle.setAttribute('aria-label',toggle.textContent);
     toggle.dataset.playing=String(playing);
+    if(layers[0]?.stems){toggle.title=zh?'光点沿活动分层的几率高度移动，并非人的行踪。':'Lights trace each group’s odds, not individual movements.';return}
     toggle.title=zh?'双向光点仅表示无向连接，不表示实测速度或流向。':'Paired pulses trace undirected connections, not measured speed or direction.';
+  }
+  // Topological timing, not a reconstructed storm track. Seed each connected component at
+  // its largest absolute change. Only shared real endpoints carry the pulse to another pair.
+  const hops=new Map();
+  function depth(city,index){
+    if(!hops.has(city)){
+      const edges=networks[city].arcs;
+      const nodes=new Map(),keys=edges.map(([x,y,u,v])=>[`${x},${y}`,`${u},${v}`]);
+      keys.forEach((pair,i)=>pair.forEach(id=>{if(!nodes.has(id))nodes.set(id,[]);nodes.get(id).push(i)}));
+      const result=new Int16Array(edges.length).fill(-1);
+      for(let seed=0;seed<edges.length;seed++){
+        if(result[seed]!==-1)continue;
+        const queue=[seed];result[seed]=0;
+        for(const edge of queue)for(const id of keys[edge]){
+          for(const other of nodes.get(id))if(result[other]===-1){result[other]=result[edge]+1;queue.push(other)}
+        }
+      }
+      hops.set(city,result);
+    }
+    return hops.get(city)[index];
+  }
+  function location(track,t){
+    const {xy}=track,parts=xy.length/2-1,q=t*parts,i=Math.min(Math.floor(q),parts-1),k=i*2,z=q-i;
+    track.x=xy[k]+z*(xy[k+2]-xy[k]);track.y=xy[k+1]+z*(xy[k+3]-xy[k+1]);
   }
   function draw(){
     pen.clearRect(0,0,canvas.width,canvas.height);
     pen.globalCompositeOperation='lighter';
-    for(const {box,tracks} of layers){
+    for(const {box,tracks,stems} of layers){
       pen.save();pen.beginPath();pen.rect(...box);pen.clip();
+      if(stems){
+        for(const [x,y,x1,y1,color,delay] of tracks){
+          const f=(elapsed/3200+delay)%1;
+          pen.globalAlpha=.68*Math.sin(f*Math.PI);
+          pen.fillStyle=color;pen.fillRect(x+(x1-x)*f,y+(y1-y)*f,1.5,1.5);
+        }
+        pen.restore();continue;
+      }
       for(const track of tracks){
-        const {xy,tint,radius,offset,bright}=track;
-        const phase=(elapsed/4200+offset)%1;
-        // Only a fraction of the secondary network glints at once.
-        const length=bright?.92:.47;
-        if(phase>=length)continue;
-        const power=Math.min(1,phase*15,(length-phase)*15)*(bright?.90:.59);
-        const parts=xy.length/2-1;
-        for(const side of [-1,1]){
-          for(let j=0;j<(bright?10:2);j++){
-            const f=phase-(j<5?.009*j:.045+.017*(j-5));
-            if(f<0)break;
-            const u=(side<0?f:1-f)*parts;
-            const i=Math.min(Math.floor(u),parts-1),k=2*i,s=u-i;
-            const x=xy[k]+s*(xy[k+2]-xy[k]),y=xy[k+1]+s*(xy[k+3]-xy[k+1]);
-            const r=radius*(j===0?1:j<5?.53:.34);
-            pen.globalAlpha=power*(j===0?1:j<5?.41*(1-j/7):.55*(1-j/12));
-            pen.drawImage(sprites[tint],x-r,y-r,2*r,2*r);
-          }
+        const {tint,radius,offset,bright,hop,weight}=track;
+        const cycle=elapsed/5600;
+        const front=(cycle+1-.082*hop+.1*offset+10)%1;
+        const pulse=Math.pow(Math.sin(Math.PI*front),6);
+        const count=bright?16:5;
+        pen.fillStyle=tint?'#ff628f':'#4eb9ff';
+        const size=bright?1.14+weight:.86;
+        pen.globalAlpha=(bright?.52:.34)*(.6+.75*pulse);
+        // Every moving sample lies on this pair. Cosine easing slows dots at the same two real nodes.
+        for(let j=0;j<count;j++){
+          const u=.5-.5*Math.cos((j/count+offset+cycle)*Math.PI*2);
+          location(track,u);pen.fillRect(track.x,track.y,size,size);
+        }
+        const phase=(cycle*1.4+offset)%1;
+        if(!bright&&pulse<.42)continue;
+        for(let j=0;j<(bright?9:2);j++){
+          const t=(phase-j*.010+1)%1;
+          const u=.5-.5*Math.cos(Math.PI*t);
+          const r=radius*(j===0?1:.52-j*.022)*(.83+.38*pulse);
+          pen.globalAlpha=(bright?.78:.47)*(.5+.5*pulse)*(j===0?1:.47*(1-j/10));
+          location(track,u);pen.drawImage(sprites[tint],track.x-r,track.y-r,2*r,2*r);
+          location(track,1-u);pen.drawImage(sprites[tint],track.x-r,track.y-r,2*r,2*r);
+        }
+        if(pulse>.57){
+          // The two light fronts converge halfway and split along the measured arc, without assigning direction.
+          const t=front,r=radius*.69;pen.globalAlpha=(pulse-.57)*.95;
+          for(const f of [t,1-t]){location(track,f);pen.drawImage(sprites[tint],track.x-r,track.y-r,2*r,2*r)}
         }
       }
       pen.restore();
@@ -74,8 +116,8 @@ const flow = (() => {
     if(!playing||document.hidden||dialog.open)return stop();
     if(!tick&&layers.length)tick=requestAnimationFrame(update);
   }
-  function add(box,tracks,mask){
-    layers.push({box,tracks});canvas.hidden=toggle.hidden=false;
+  function add(box,tracks,mask,stems=false){
+    layers.push({box,tracks,stems});canvas.hidden=toggle.hidden=false;
     canvas.style.maskImage=mask;
     label();if(playing)draw();sync();
   }
@@ -83,5 +125,5 @@ const flow = (() => {
   quiet.addEventListener('change',()=>{playing=!quiet.matches;label();sync();if(!playing)pen.clearRect(0,0,canvas.width,canvas.height)});
   document.addEventListener('visibilitychange',sync);
   new MutationObserver(sync).observe(dialog,{attributes:true,attributeFilter:['open']});
-  return {resize,clear,add};
+  return {resize,clear,add,depth};
 })();

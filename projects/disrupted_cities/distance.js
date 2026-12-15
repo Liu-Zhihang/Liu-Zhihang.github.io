@@ -1,17 +1,17 @@
 const distanceNames=['Lake Charles','Detroit','New Orleans','Pensacola','Chicago','Charleston','South Florida'];
 function pairedWeek(mode){
   const m=small(),activity=mode==='activity',both=!activity&&mode!=='week';let svg='';
-  const a=m?46:409,b=m?space.width-26:1228;
-  const yStart=m?221:259,hh=m?(space.height-476)/2:207;
+  const a=m?46:space.width*.284,b=m?space.width-26:space.width*.877;
+  const yStart=m?219:Math.min(space.height*.3,282),hh=(space.height-yStart-(m?245:209))/2;
   svg+=textAt(m?18:a,yStart-20,activity?t('Rolling seven-day activity change (%)','七日滚动活动量变化 (%)'):t('Change in share above threshold (pp)','超过距离阈值的份额变化（百分点）'),m?13:16);
   L.week.forEach(({city,points,activity:roll,km},i)=>{
     const label=i?'Pensacola':'Detroit',y0=yStart+i*hh;
     const r=signed(roll.at(-1)[1])+'%';
     if(m)svg+=textAt(a,y0+6,label,15,'start',ink,'hl')+textAt(b,y0+6,t('Week 4: ','第四周：')+r,12,'end');
-    else svg+=textAt(108,y0+42,label,29,'start',ink,'hl')+textAt(109,y0+84,t('Activity level','活动量'))+textAt(109,y0+118,r,23,'start',ink,'num')+textAt(109,y0+148,t('Within normal range','在正常范围内'),14);
+    else svg+=textAt(space.width*.064,y0+42,label,29,'start',ink,'hl')+textAt(space.width*.064,y0+84,t('Activity level','活动量'))+textAt(space.width*.064,y0+118,r,23,'start',ink,'num')+textAt(space.width*.064,y0+148,t('Within normal range','在正常范围内'),14);
     const vals=activity?roll:points, ticks=activity?[7,14,21,27]:[0,.5,1];
     const x=u=>a+(b-a)*(activity?(u-6)/21:u);
-    const y=v=>y0+(m?hh*.18:0)+(m?hh*.7:184)*(activity?(10-v)/35:(7-v)/12);
+    const y=v=>y0+(m?hh*.18:0)+(m?hh*.7:hh*.89)*(activity?(10-v)/35:(7-v)/12);
     svg+=band(vals.map(p=>[x(p[0]),y(p[2])]),vals.map(p=>[x(p[0]),y(p[3])]),dim,.18);
     for(const k of (activity?[-20,-10,0,10]:[-4,0,4]))svg+=line(a,y(k),b,y(k),k?'#d7dadb':rule)+textAt(a-12,y(k)+4,k,m?10:13,'end');
     if(both)svg+=curve(vals.map(p=>[x(p[0]),y(p[4])]),dim,2,'5 5');
@@ -56,7 +56,7 @@ function profiles(days,focus=-1,phase=0){
 }
 function compareModels(mode){
   const v=L.models,m=small();
-  const {x,y,svg}=axes([.04,.96],[-.15,1.91],[.2,.4,.6,.8],[0,.25,.5,.75,1,1.25,1.5,1.75],t('Baseline distance percentile, u','基线距离分位数 u'),t('Unit-RMS dominant pattern','单位均方根主导形状'),{y:z=>z.toFixed(2)},m?null:[234,256,1206,681]);
+  const {x,y,svg}=axes([.04,.96],[-.15,1.91],[.2,.4,.6,.8],[0,.25,.5,.75,1,1.25,1.5,1.75],t('Baseline distance percentile, u','基线距离分位数 u'),t('Unit-RMS dominant pattern','单位均方根主导形状'),{y:z=>z.toFixed(2)},m?null:[space.width*.15,space.height*.28,space.width*.85,space.height-224]);
   const ids=['observed','opportunity','gravity','radiation','distance'];
   const cols=[1,3,4,5,2],colors=['#20262D','#C78322','#426B9D','#53897D','#92989C'];
   const styles=['','','12 6','17 5 3 5','3 6'];
@@ -73,8 +73,8 @@ function contexts(kind){
     groups:[[-13,14],[-10,0,10],'Residential income terciles',m?'Contrast (log points)':'Difference-in-differences (log points)',['Low','Middle','High'],['#8DA9A5','#C4B58F','#C59F8D']],
     deviation:[[-.08,.08],[-.06,-.03,0,.03,.06],m?'Mean absolute deviation':'Mean absolute deviation from the residential mean',m?'Residential s.d.':'Residential standard deviations',['Deviation'],['#BA8A98']]
   };
-  const [range,ticks,title,units,series,colors]=specs[measure],top=m?230:253,bottom=m?space.height-254:660;
-  const a=axes(range,[0,1],ticks,[],units,title,{},[m?106:349,top,m?space.width-30:1230,bottom]);
+  const [range,ticks,title,units,series,colors]=specs[measure],top=m?216:space.height*.29,bottom=space.height-(m?233:229);
+  const a=axes(range,[0,1],ticks,[],units,title,{},[m?106:space.width*.235,top,m?space.width-30:space.width*.86,bottom]);
   let svg=a.svg+line(a.x(0),top,a.x(0),bottom,'#aab3ba',1.5);
   L.events.forEach((e,i)=>{
     const rows=measure==='groups'?e.groups.slice(0,3):measure==='income'?e.income:[e.context[measure==='slope'?1:0]];
@@ -99,7 +99,7 @@ function distanceScene(route,prev){
   if(route==='cities'){
     const single=small(),p=q.get('city')==='pensacola';
     const labels=['Detroit','Pensacola'].map((n,i)=>`<div class="cityname" style="left:${single?50:i?75:25}%"><div class="name">${n}</div><p class="sub">${L.events[i?3:1].event}</p></div>`);
-    beat(1,1,t('Two cities after disaster','灾后的两座城市'),t('Change in trip share　 /　 Days 0–27 vs baseline','出行份额变化 · 第 0–27 日相对基线'),t('After the flood, longer connections gained share in Detroit, while many lost share in Pensacola after Hurricane Sally.','底特律洪灾后，较长连接的份额上升；彭萨科拉在飓风后有许多较长连接的份额下降。'),single?choose('city',[['detroit','Detroit'],['pensacola','Pensacola']],p?'pensacola':'detroit','City'):'',single?labels[+p]:labels.join(''),keyPair(t('Higher share','份额上升'),t('Lower share','份额下降'))+t('Grid pairs, not routes','网格对，非路线'),go('week'));
+    beat(1,1,t('Two cities after disaster','灾后的两座城市'),t('Change in trip share　 /　 Days 0–27 vs baseline','出行份额变化 · 第 0–27 日相对基线'),t('After the flood, longer connections gained share in Detroit, while many lost share in Pensacola after Hurricane Sally.','底特律洪灾后，较长连接的份额上升；彭萨科拉在飓风后有许多较长连接的份额下降。'),single?choose('city',[['detroit','Detroit'],['pensacola','Pensacola']],p?'pensacola':'detroit','City'):'<a href="#/distances/explore?city=Pensacola">Trace Hurricane Sally ↗</a>',single?labels[+p]:labels.join(''),keyPair(t('Higher share','份额上升'),t('Lower share','份额下降'))+t('Grid pairs, not routes','网格对，非路线'),go('week'));
     let progress=prev==='distances/open'&&!single?0:1;
     space.mount(()=>{if(single)space.network(p?'pensacola':'detroit','single');else{space.network('detroit','dual',0,progress);space.network('pensacola','dual',1,progress)}},arcHandlers);
     if(!progress)tween(900,f=>{progress=f;space.refresh()});return;

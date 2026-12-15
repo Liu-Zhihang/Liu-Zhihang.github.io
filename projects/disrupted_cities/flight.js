@@ -17,11 +17,11 @@ const flight=(()=>{
   function world(east=false){
     const w=space.width,h=space.height,m=small();
     const yaw=(space.yaw+(east?-7:-4))*Math.PI/180;
-    const tilt=Math.min(76,Math.max(15,(east?29:35)+space.pitch))*Math.PI/180;
+    const tilt=Math.min(76,Math.max(13,Math.min(47,(east?46:54)*h/w)+space.pitch))*Math.PI/180;
     const co=Math.cos(yaw),si=Math.sin(yaw),ca=Math.cos(tilt),sa=Math.sin(tilt);
-    const scale=(east?(m?w/2300:.403):(m?w/5020:.253))*space.zoom;
-    const originX=east?926:0,originY=east?1410:1540,focal=m?910:2220;
-    const midY=m?h*.535:east?468:505;
+    const scale=(east?(m?w/2250:w/3450):(m?w/4930:w/5400))*space.zoom;
+    const originX=east?926:0,originY=east?1410:1540,focal=m?w*2.3:w*1.65;
+    const midY=h*(m?.535:east?.522:.563);
     return (x,y,height=0)=>{
       const dx=(x-originX)*scale,dy=(y-originY)*scale,depth=dx*si+dy*co;
       const factor=focal/Math.max(focal*.46,focal+depth*ca-height*sa);
@@ -57,24 +57,40 @@ const flight=(()=>{
   function controls(){
     return `<div class="flight-control"><button type="button" class="replay">${t('Replay','重放')}</button><input type="range" aria-label="${t('Geography to statistics','地理空间至统计图')}" min="0" max="1000" step="1" value="1000"><output></output></div>`;
   }
-  function play({end,auto,draw,read,labels,duration=3900}){
+  function trace(c,pts,progress,color,width=2,dashes=[]){
+    if(progress<=0||!pts.length)return;
+    const n=clamp(progress)*(pts.length-1),last=Math.floor(n);
+    c.save();c.setLineDash(dashes);c.strokeStyle=color;c.lineWidth=width;c.lineJoin='round';
+    c.beginPath();for(let i=0;i<=last;i++)c.lineTo(...pts[i]);
+    if(last<pts.length-1){
+      const a=pts[last],b=pts[last+1],u=n-last;
+      const tip=[mix(a[0],b[0],u),mix(a[1],b[1],u)];
+      c.lineTo(...tip);c.stroke();glow(c,...tip,width*4,color);
+    }else c.stroke();
+    c.restore();
+  }
+  function play({end,auto,draw,read,labels,duration=3900,lightStart=.32,lightEnd=.70}){
     const bar=$('.flight-control input'),replay=$('.flight-control .replay');
     const output=$('.flight-control output');
     let progress=auto&&!reduced.matches?0:+end;
     const setUI=()=>{
-      const paper=ease((progress-.32)/.38);
+      const paper=ease((progress-lightStart)/(lightEnd-lightStart));
       stage.style.setProperty('--reveal',ease((progress-.935)/.065));
+      stage.style.setProperty('--dusk',end?1-paper:0);
       stage.classList.toggle('in-flight',progress<1&&end);
       stage.classList.toggle('flight-night',end&&paper<.49);
       if(!end)return;
       bar.value=Math.round(progress*1000);
-      output.textContent=labels[progress===0?0:progress<.56?1:progress<.999?2:3];
+      if(story.classList.contains('paper-pattern')){
+        const caption=story.querySelector('.heading .kicker');
+        caption.dataset.initial ||= caption.textContent;
+        const days=query().get('window')==='14'?14:28;
+        caption.textContent=progress<.39?`7 events × ${days} days × 19 cutpoints　/　Share change (pp)`:progress<.52?`${days}-day mean　/　Each event separately`:progress<.76?'Equal RMS　/　Orient by pattern score':progress<1?'First singular vector　/　Uncentred SVD':caption.dataset.initial;
+      }
+      output.textContent=typeof labels==='function'?labels(progress):labels[progress===0?0:progress<.56?1:progress<.999?2:3];
     };
     const paint=()=>{
       const c=space.ctx;c.save();
-      if(end&&progress<.70){
-        c.fillStyle=`rgba(7,9,13,${1-ease((progress-.32)/.38)})`;c.fillRect(0,0,space.width,space.height);
-      }
       draw(c,progress);c.restore();
     };
     const inspect=(datum,x,y)=>{if(progress===0||progress===1)read(datum,x,y)};
@@ -90,5 +106,5 @@ const flight=(()=>{
     replay.onclick=run;
     if(auto)run();
   }
-  return {base,world,play,controls,mix,ease,glow};
+  return {base,world,play,controls,mix,ease,glow,trace};
 })();

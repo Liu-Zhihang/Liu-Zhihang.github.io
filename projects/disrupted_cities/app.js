@@ -1,6 +1,6 @@
 const $=sel=>document.querySelector(sel), stage=$('#stage'), story=$('#story'),tip=$('#tip'),sheet=$('#sheet');
 const title='How Disasters Reshape Urban Mobility', names=['','Where trips shift','Everyday routines'];
-const small=()=>space.width<760;
+const small=()=>space.width<950;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const signed=(x,d=2)=>(x<0?'−':x>0?'+':'')+Math.abs(x).toFixed(d);
 const signColor=x=>x<0?'var(--pink)':'var(--blue)';
@@ -15,7 +15,12 @@ const symbol=(str,color,type='dot')=>`<span><i class="${type}" style="--color:${
 const keyPair=(a,b)=>symbol(a,'var(--blue)')+symbol(b,'var(--pink)');
 const legend=s=>`<div class="legend">${s}</div>`;
 function header(ch=0,opening=false,mode=''){
-  const paths=L.week.map((city,i)=>`<path stroke="${i?'var(--pink)':'var(--blue)'}" d="M${city.points.map(p=>[p[0]*41,22-p[1]*3].join(',')).join(' L')}"/>`).join('');
+  // The mark is a miniature depth stack of the two measured Fig. 3 curves.
+  const paths=L.week.map((city,i)=>{
+    const path=city.points.map(([u,v])=>[u*41,20-2.64*v]);
+    const ribs=path.map(([x,y])=>`M${x},20V${y}`).join('');
+    return `<g class="profile-${i}" stroke="${i?'var(--pink)':'var(--blue)'}"><path d="${ribs}" opacity=".36"/><path d="M${path.join(' L')}"/></g>`;
+  }).join('');
   return `<header><div class="row"><a class="brand" href="#/"><svg viewBox="0 0 41 34" aria-hidden="true">${paths}</svg>${t(title,'灾害如何重塑城市出行')}</a>${ch?`<span class="chapter"><b>0${ch}</b>${names[ch]}</span>`:''}</div><nav class="nav">${opening?btn(t('Chapters','章节'),'menu','down')+btn(t('Info','资料'),'info'):`<span class="count">${mode}</span>`+btn(t('Menu','菜单'),'menu','hamb')}</nav></header>`;
 }
 function mapKey(high=false){return `<div class="mapkey ${high?'high':''}"><div class="keys">${keyPair(t('Higher share','份额上升'),t('Lower share','份额下降'))}</div><p class="sub">${t('900 pairs · Brighter arcs: top 180 changes','900 对 · 高亮份额变化最大的 180 对')}</p></div>`}
@@ -44,9 +49,9 @@ function openScene(ch,prev){
   }
 }
 function sizeStage(){
-  const m=innerWidth<760;const scale=m?1:Math.min(innerWidth/1440,innerHeight/900);
-  const w=m?innerWidth:1440,h=m?Math.max(730,innerHeight):900;
-  stage.style.cssText=`--vh:${h}px;width:${w}px;height:${h}px;left:${(innerWidth-w*scale)/2}px;top:${Math.max(0,(innerHeight-h*scale)/2)}px;transform:scale(${scale})`;
+  // The canvas, projection, pointer coordinates and SVG use actual viewport CSS pixels.
+  const w=stage.clientWidth,h=stage.clientHeight;
+  stage.style.setProperty('--vh',`${h}px`);
   space.resize(w,h);
 }
 
@@ -80,25 +85,26 @@ async function render(resizing=false){
   document.documentElement.lang=isZH()?'zh-CN':'en';
   document.title=ch?`${names[ch==='distances'?1:2]} · ${title}`:title;
   try{
-    if(ch==='routines'||r==='bridge')await load('harris');
+    if(ch==='routines'||r==='bridge')await Promise.all([load('harris'),load('countyFrame')]);
+    if(ch==='distances'&&['profiles','pattern'].includes(r))await load('dailyProfiles');
     if(r==='bridge'){
       await load('atlas');await Promise.all(regions.selection().map(i=>load(atlas[i].key)));
     }
-    if(['profiles','pattern','raw','scaling'].includes(r))await load('footprint');
+    if(['profiles','pattern','raw','scaling','response','ranking'].includes(r))await load('footprint');
     if(ch==='routines'&&['raw','scaling','response','ranking'].includes(r))await load('fieldData');
     if(ch==='routines'&&!['open','map','pair'].includes(r))await load('routines');
     if(r==='explore'&&ch==='routines'){
       await load('atlas');const id=query().get('county');const entry=atlas.find(d=>d.key===id||d.code===id);if(entry)await load(entry.key);
     }
     if(turns!==version)return;
-    stage.classList.remove('in-flight','flight-night');stage.style.removeProperty('--reveal');
+    stage.classList.remove('in-flight','flight-night');stage.style.removeProperty('--reveal');stage.style.removeProperty('--dusk');stage.dataset.page=r||'home';
     story.className='';
     const continuing=prev===path||(r==='scaling'&&prev==='routines/raw')||(r==='pattern'&&prev==='distances/profiles');
     space.mount(null,{},continuing);$('#draw').style.opacity='';story.classList.remove('enter');document.body.classList.remove('light');
     if(!ch||r==='open')openScene(ch==='distances'?1:ch?2:0,prev);
     else if(r==='explore')explore(ch,prev===path);
     else if(ch==='distances')distanceScene(r,prev);
-    else routineScene(r,prev);
+    else routineScene(r,prev,resizing);
     geography.show(document.body.classList.contains('light')?path:'');
     if(!resizing&&prev!==current){void story.offsetWidth;story.classList.add('enter');if(small())scrollTo(0,0)}
     if(resizing&&sheet.open)sheet.close();
@@ -109,6 +115,7 @@ async function render(resizing=false){
 function move(n){
   if(sheet.open||pending)return;
   if(n>0){const link=$('footer .action, .hero .action');if(link?.hash){location.hash=link.hash;return}}
+  if(n<0&&current==='routines/ranking'&&query().get('view')==='gain')return go(current);
   const i=sequence.indexOf(current);if(i<0){go('distances/open');return}
   const next=sequence[i+n];if(next!==undefined)go(next+(next==='distances/profiles'&&query().get('window')==='14'?'?window=14':''));
 }
@@ -145,5 +152,9 @@ stage.addEventListener('touchend',e=>{
 },{passive:true});
 window.addEventListener('hashchange',()=>render());
 let resizing;
-window.addEventListener('resize',()=>{clearTimeout(resizing);resizing=setTimeout(()=>{sizeStage();render(true)},80)});
+new ResizeObserver(()=>{
+  if(stage.clientWidth===space.width&&stage.clientHeight===space.height)return;
+  cancelAnimationFrame(resizing);
+  resizing=requestAnimationFrame(()=>{sizeStage();render(true)});
+}).observe(stage);
 sizeStage();render();

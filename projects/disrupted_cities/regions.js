@@ -16,11 +16,11 @@ const regions=(()=>{
     let rise=reduced.matches?1:0;
     space.mount(()=>{
       picks.forEach((i,j)=>{
-        const x=m?space.width*.34:(j+.5)*480;
-        const y=m?space.height*(.345+.192*j):468;
-        const width=m?Math.min(space.width*.56,space.height*.278):382;
-        const gain=(m?width/28:19)*(.2+.8*rise);
-        space.relief(atlas[i].key,'compare',1,[],[x,y,width,m?23:30,-11,gain,j]);
+        const x=m?space.width*.34:space.width*(j+.5)/3;
+        const y=m?space.height*(.345+.192*j):space.height*.518;
+        const width=m?Math.min(space.width*.56,space.height*.267):Math.min(space.width*.27,space.height*.51);
+        const gain=(m?width/28:Math.min(space.width*.013,space.height*.022))*(.2+.8*rise);
+        space.relief(atlas[i].key,'compare',1,[],[x,y,width,m?23:Math.min(42,48*space.height/space.width),-11,gain,j]);
       });
     });
     if(!reduced.matches)tween(1100,p=>{rise=p;space.refresh()});

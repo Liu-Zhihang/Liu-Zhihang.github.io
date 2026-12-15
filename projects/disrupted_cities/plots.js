@@ -10,7 +10,8 @@ function chart(scene,extra=''){
   return `<svg class="plot ${extra}" viewBox="0 0 ${space.width} ${space.height}" aria-label="${plotLabel}" role="img">${scene}</svg>`;
 }
 function axes(xs,ys,xt,yt,xname,yname,format={},area=null){
-  const m=small();const [left,top,right,bottom]=area||(m?[49,235,space.width-23,space.height-322]:[200,264,1020,655]);
+  const m=small(),w=space.width,h=space.height;
+  const [left,top,right,bottom]=area||(m?[49,Math.min(235,h*.3),w-23,h-Math.min(322,h*.39)]:[w*.118,Math.min(h*.295,300),w*.722,h-Math.min(h*.265,256)]);
   const x=n=>left+(n-xs[0])*(right-left)/(xs[1]-xs[0]);const y=n=>bottom-(n-ys[0])*(bottom-top)/(ys[1]-ys[0]);
   let svg=textAt(left,top-20,yname,m?12:16)+textAt((left+right)/2,bottom+(m?44:58),xname,m?12:16,'middle');
   for(const v of yt)svg+=line(left,y(v),right,y(v),v===0?rule:'#d7dadb',v===0?1.25:.65)+textAt(left-9,y(v)+4,format.y?.(v)??v,m?11:14,'end',muted,'num');
@@ -19,8 +20,8 @@ function axes(xs,ys,xt,yt,xname,yname,format={},area=null){
   return {x,y,svg,left,right,bottom,top};
 }
 function stat(i,label,value,note){
-  const m=small(),x=m?space.width*(i?.74:.26):1080,y=m?space.height-247:354+i*161,a=m?'middle':'start';
-  return textAt(x,y,label.toUpperCase(),m?10:12,a,muted,'num')+textAt(x,y+(m?27:54),value,m?23:42,a,ink,'hl')+textAt(x,y+(m?45:83),note,m?10.5:15,a);
+  const m=small(),x=m?space.width*(i?.74:.26):space.width*.76,y=m?space.height-Math.min(247,space.height*.3):space.height*(.38+i*.18),a=m?'middle':'start';
+  return textAt(x,y,label.toUpperCase(),m?10:12,a,muted,'num')+textAt(x,y+(m?27:54),value,m?22:Math.min(42,space.width*.033),a,ink,'hl')+textAt(x,y+(m?45:83),note,m?10.5:Math.min(15,space.width*.013),a);
 }
 function hit(x,y,title,width=25,height=32,doId=''){
   return `<rect class="hit" x="${x-width/2}" y="${y-height/2}" width="${width}" height="${height}" fill="transparent" data-tip="${title}" ${doId?`data-do="${doId}"`:''}/>`;

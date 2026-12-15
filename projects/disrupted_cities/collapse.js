@@ -7,8 +7,9 @@ const oddsScene=(()=>{
   const low=Math.log10(.04),span=Math.log10(240)-low;
   const pos=v=>(v-low)/span;
   function frame(){
-    const m=small(),side=m?Math.min(space.width-77,space.height-378):554;
-    const x=(space.width-side)/2+(m?19:12),y=m?Math.max(192,(space.height-side)/2-8):157;
+    const m=small(),h=space.height,w=space.width;
+    const side=m?Math.min(w-77,h-356):Math.min(w*.565,(h-277)/1.125);
+    const x=(w-side)/2+(m?19:12),y=m?Math.max(185,(h-side)/2-8):157+Math.max(0,(h-277-1.125*side)/2);
     return {x,y,side,px:v=>x+pos(v)*side,py:v=>y+(1-pos(v))*side};
   }
   function disc(c,x,y,r,shape=0){
@@ -89,9 +90,10 @@ const oddsScene=(()=>{
     story.classList.add(end?'paper-odds':'county-origins');
     if(end)$('#more-contrast').onclick=e=>{hc=!hc;colors.splice(0,3,...(hc?accessible:palette));e.currentTarget.textContent=hc?t('Paper colours','原图颜色'):t('High contrast','高对比度');space.refresh()};
     function draw(c,p){
-      const m=small(),fade=1-flight.ease(p/.56),geo=flight.world(false);
+      const H=space.height,m=small(),fade=1-flight.ease(p/.56),geo=flight.world(false);
       flight.base(c,geo,false,fade);
       const stats=flight.ease((p-.60)/.36),arrival=flight.ease((p-.73)/.27);
+      const stems=[];
       const metrics=fieldData.units.map(([,name,x,y])=>geo(x,y));
       if(fade){
         c.save();c.globalAlpha=fade*.68;
@@ -103,14 +105,15 @@ const oddsScene=(()=>{
         for(const pt of points){
           const {id,u,raw,res,x,y,delay}=pt;
           const [bx,by]=metrics[fieldData.link[id][0]];
-          const [ux,uy]=geo(x,y,(m?117:221)*pos(raw));
+          const [ux,uy]=geo(x,y,(m?Math.min(117,H*.15):H*.236)*pos(raw));
           // A short lateral offset encodes ordinary odds, not a fabricated home location.
           const ax=ux+(pos(u)-.42)*(m?18:43),ay=uy;
+          if(!end)stems.push([bx,by,ax,ay,color,(id*.61803398875)%1]);
           const stop=box.px(u),step=flight.ease((p-delay)/.43);
           const dest=box.py(flight.mix(raw,res,stats));
           const bow=Math.sin(Math.PI*step);
-          const px=flight.mix(ax,stop,step)+bow*(pos(raw)-.5)*(m?57:195);
-          const py=flight.mix(ay,dest,step)-bow*(m?38:96)*(.45+pos(u));
+          const px=flight.mix(ax,stop,step)+bow*(pos(raw)-.5)*(m?57:space.width*.135);
+          const py=flight.mix(ay,dest,step)-bow*(m?38:H*.107)*(.45+pos(u));
           if(fade>.005){
             c.strokeStyle=color;c.globalAlpha=fade*.073;c.lineWidth=m?.55:.85;
             c.beginPath();c.moveTo(bx,by);c.lineTo(ax,ay);c.stroke();
@@ -118,7 +121,7 @@ const oddsScene=(()=>{
           if(bow>.025){
             const back=Math.max(0,step-.074*bow);
             c.strokeStyle=color;c.lineWidth=1.05;c.globalAlpha=.44*bow;
-            c.beginPath();c.moveTo(flight.mix(ax,stop,back)+Math.sin(Math.PI*back)*(pos(raw)-.5)*(m?57:195),flight.mix(ay,dest,back)-Math.sin(Math.PI*back)*(m?38:96)*(.45+pos(u)));c.lineTo(px,py);c.stroke();
+            c.beginPath();c.moveTo(flight.mix(ax,stop,back)+Math.sin(Math.PI*back)*(pos(raw)-.5)*(m?57:space.width*.135),flight.mix(ay,dest,back)-Math.sin(Math.PI*back)*(m?38:H*.107)*(.45+pos(u)));c.lineTo(px,py);c.stroke();
           }
           if(fade>0){c.globalAlpha=(.21+.57*bow)*fade;flight.glow(c,px,py,m?4.4:8.2,color)}
           c.globalAlpha=flight.mix(.88,density[tier],flight.ease((p-.4)/.33));c.fillStyle=color;
@@ -127,6 +130,7 @@ const oddsScene=(()=>{
         }
       }
       c.globalAlpha=1;
+      if(!end)flow.add([0,0,space.width,space.height],stems,'none',true);
       if(arrival>0){c.save();c.globalAlpha=arrival;annotations(c,box,groups,colors,hc);c.restore()}
     }
     function read(pt,x,y){
