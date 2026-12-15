@@ -1,0 +1,96 @@
+// LQD: one observation = an event × a baseline cutpoint. Never substitute an OD edge.
+const redistribution=(()=>{
+  const colors=['#C96C45','#4F7F9A','#7B6DAA','#25877D','#B08B28','#4A6572','#86704F'];
+  const dashes=['','','','','9 5','12 5 2 5','8 5'];
+  const labels=['Laura / Lake Charles','Detroit flood','Ida / New Orleans','Sally / Pensacola','Chicago flood','Ian / Charleston','South Florida flood / Miami'];
+  const abbreviations=['Lake Charles','Detroit','New Orleans','Pensacola','Chicago','Charleston','South Florida'];
+  const diagramInk='#20262d';
+  const {mix,ease}=flight;
+  const key=(names,cols,lines)=>names.map((name,j)=>`<span><svg width="31" height="10">${line(0,5,31,5,cols[j],cols[j]===diagramInk?3.6:2.5,lines[j])}</svg>${name}</span>`).join('');
+  function axis(days,residual){
+    const m=small(),w=space.width,h=space.height;
+    const limit=residual?Math.ceil(Math.max(...L.windows[days].events.flatMap(e=>e.points.map(row=>Math.abs(row[0]-row[2]))))):days===14?2.52:2.06;
+    const l=m?44:166,r=m?w-18:1274,top=m?301:318,b=m?h-249:635;
+    const x=u=>l+(r-l)*(u-.045)/.91,y=v=>(b+top)/2-v*(b-top)/(2*limit);
+    let svg=line(l,top,l,b,'#77818A')+line(l,b,r,b,'#77818A')+line(l,y(0),r,y(0),'#A7B1B7');
+    for(const v of [.2,.4,.6,.8])svg+=line(x(v),b,x(v),b+5)+textAt(x(v),b+21,v,m?11:15,'middle');
+    const step=residual?Math.max(1,Math.floor(limit/2)):1;
+    for(let v=-2*step;v<=2*step;v+=step)if(Math.abs(v)<=limit)svg+=line(l-5,y(v),l,y(v))+textAt(l-11,y(v)+4,v,m?11:15,'end');
+    const units=residual?'Rank-one residuals (pp)':'Sign-oriented, unit-RMS redistribution curves';
+    svg+=textAt((l+r)/2,b+(m?44:55),'Baseline distance percentile, u',m?13:19,'middle',diagramInk,'hl');
+    if(m)svg+=textAt(l,top-12,units,11);else svg+=`<g transform="translate(${l-66} ${(top+b)/2}) rotate(-90)">${textAt(0,-9,residual?'Rank-one residuals':'Sign-oriented, unit-RMS',18,'middle',diagramInk,'hl')}${textAt(0,14,residual?'(pp)':'redistribution curves',18,'middle',diagramInk,'hl')}</g>`;
+    return {x,y,svg,top,bottom:b};
+  }
+  function chartLayer(days,residual,omitted){
+    const win=L.windows[days],a=axis(days,residual),u=win.phi.map((_,i)=>(i+1)/20);
+    const vec=win.events.map(d=>d.points.map(([raw,,fit])=>residual?raw-fit:Math.sign(d.A)*raw/d.rms));
+    const main=omitted<0?win.phi:win.events[omitted].points.map(p=>p[1]);
+    let svg=a.svg;
+    vec.forEach((v,i)=>{svg+=curve(v.map((z,k)=>[a.x(u[k]),a.y(z)]),colors[i],omitted===i?4:2.45,dashes[i])});
+    if(!residual)svg+=curve(main.map((z,k)=>[a.x(u[k]),a.y(z)]),diagramInk,4.4);
+    svg+=verticalProbe(u,a,k=>`P${Math.round(u[k]*100)} · ${days} days&#10;${vec.map((z,i)=>abbreviations[i]+'  '+signed(z[k])).join('&#10;')}`);
+    const summary=omitted<0?`${(win.share*100).toFixed(1)}% explained share　 /　 ${win.mean.toFixed(3)} mean LOEO similarity`:`${abbreviations[omitted]}　 /　 ${win.events[omitted].sim.toFixed(3)} held-out similarity　 /　 ${signed(win.events[omitted].A)} pp`;
+    const heading=key(small()?abbreviations:labels,colors,dashes)+(residual?'':key([omitted<0?(small()?'Dominant pattern':'Dominant redistribution pattern'):'Leave-one-out pattern'],[diagramInk],['']));
+    return chart(svg)+`<div class="event-keys">${heading}</div><div class="pattern-meta">${summary}</div>`;
+  }
+  function points(c,p,days){
+    if(p===1)return;
+    const m=small(),W=space.width,H=space.height,win=L.windows[days],a=axis(days,false),geo=flight.world(true);
+    const open=ease(p/.44),align=ease((p-.51)/.455),fade=1-ease(p/.5);
+    const slots=[[-431,78], [292,-153],[-103,178],[119,137],[-289,-162],[384,9],[455,157]];
+    const scale=(m?61:129)/Math.max(...win.events.flatMap(e=>e.points.map(v=>Math.abs(v[0]))));
+    flight.base(c,geo,true,fade);
+    [0,2,1,4,6,5,3].forEach((id,row)=>{
+      const e=win.events[id],col=colors[id],origin=geo(...footprint.sites[id]);
+      const startAngle=(id-3)*.053;
+      const position=(j,pp)=>{
+        const u=(j+1)/20,d=(j-9)*(m?2.9:7.3);
+        const sx=origin[0]+d,sy=origin[1]+d*startAngle-pp*scale;
+        // The miniature local percentile axes stay tied to the same city origin.
+        const x=m?W*.33+j*W*.53/18-row*W*.014:536+j*687/18-37*row;
+        const y=(m?H*.438:399)+(m?H*.046:42)*row-(m?28:80)*j/18-pp*scale;
+        const amount=ease((p-.48-.009*row)/.425);
+        return [mix(mix(sx,x,open),a.x(u),amount),mix(mix(sy,y,open),a.y(Math.sign(e.A)*pp/e.rms),amount)];
+      };
+      c.save();c.globalAlpha=1-ease((p-.935)/.065);
+      if(fade){
+        const slot=m?[[.2,.618],[.8,.305],[.38,.74],[.76,.654],[.18,.31],[.85,.47],[.77,.755]][id]:null;
+        const lx=m?slot[0]*W:W*.5+slots[id][0],ly=m?slot[1]*H:505+slots[id][1];
+        c.save();c.globalAlpha=fade;flight.glow(c,...origin,m?13:22,col);
+        c.strokeStyle='#a0b6cd';c.lineWidth=.85;c.beginPath();c.moveTo(...origin);c.lineTo(lx,ly-4);c.stroke();
+        c.font=m?'bold 11px Arial':'600 17px Avenir Next, Arial';c.textAlign=lx>W/2?'left':'right';c.fillStyle='white';c.shadowColor='#050a11';c.shadowBlur=6;
+        if(m)c.textAlign='center';c.fillText(abbreviations[id],lx+(m?0:lx>W/2?7:-7),ly);c.restore();
+      }
+      const linePoints=e.points.map(([v],j)=>position(j,v));
+      c.save();c.globalAlpha=(1-align)*.48;
+      linePoints.forEach((dot,j)=>{
+        c.strokeStyle=col;c.lineWidth=1.6;c.beginPath();c.moveTo(...position(j,0));c.lineTo(...dot);c.stroke();
+      });c.restore();
+      c.lineWidth=m?1.3:2.25;c.strokeStyle=col;c.beginPath();linePoints.forEach(pt=>c.lineTo(...pt));c.stroke();
+      linePoints.forEach(([x,y],j)=>{
+        if(p<.66)flight.glow(c,x,y,m?6:10,col);
+        c.fillStyle=p<.55?'white':col;c.beginPath();c.arc(x,y,m?1.5:2.5,0,Math.PI*2);c.fill();
+        if(!p)space.mark(x,y,`${abbreviations[id]} · P${5*(j+1)}\n${signed(e.points[j][0])} pp`);
+      });
+      if(open>.5&&align<1){
+        c.save();c.globalAlpha=(1-align)*(2*open-1);c.textAlign='right';c.font=m?'11px Arial':'16px Arial';c.fillStyle=p<.51?'#e3f0f7':'#263746';c.fillText(abbreviations[id],linePoints[0][0]-10,linePoints[0][1]+4);c.restore();
+      }c.restore();
+    });
+  }
+  function show(end,auto,days,mode){
+    const omit=query().get('omit'),i=omit!==null&&/^[0-6]$/.test(omit)?+omit:-1;
+    const residual=mode==='residual';
+    const win=L.windows[days],read=(txt,x,y)=>showTip(txt,x,y);
+    if(!end){
+      beat(1,3,t('Seven disasters, seven profiles','七场灾害，七条剖面'),`Days 0–${days-1} · Height: change above threshold (pp)`,t('Each city carries its own distance profile, measured at the same 19 baseline percentiles.','每个城市的剖面，均来自相同的 19 个基线距离分位切点。'),'', '',t('One point per cutpoint　 /　 Locations mark metropolitan areas','每个点代表一个分位切点 · 位置标示都会区'),'distances/pattern?window='+days,t('Align shapes','对齐形状'));
+    }else{
+      paperMode();story.classList.add('paper-pattern');
+      const controls=choose('window',[[28,'28 days'],[14,'14 days']],days,'Window')+choose('omit',[['all','All events'],...abbreviations.map((n,k)=>[k,'Omit '+n])],i,'Leave one out')+btn(residual?'Aligned':'Residuals','resid');
+      const extra=chartLayer(days,residual,i)+(!residual&&i<0?flight.controls():'');
+      beat(1,3,t('A shared shape','共同的形状'),`Days 0–${days-1}　/　${residual?'Rank-one residuals':'Equal magnitude and common orientation'}`,t(`After accounting for size and direction, one pattern captured ${(win.share*100).toFixed(1)}% of the squared signal across seven disasters.`,`对齐方向和大小后，主导形状捕捉到七场灾害缩放曲线平方和的 ${(win.share*100).toFixed(1)}%。`),controls,extra,'','distances/models');
+      if(i>=0||residual)return;
+    }
+    flight.play({end,auto,draw:(c,p)=>points(c,p,days),read,labels:['Map','Profiles','Aligning','Aligned'],duration:3900});
+  }
+  return {show,key};
+})();
