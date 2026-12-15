@@ -103,7 +103,7 @@ const space = (() => {
         value=mix(values.x,values.y,lens.w); level=point.z; id=values.z; face=normal.z;
         float z=value*level*lens.y;
         vec2 pos=origin.xy+vec2(u,-v*camera.z-z*camera.w);
-        gl_Position=vec4(pos.x/lens.z*2.-1.,1.-pos.y/origin.z*2.,(v*camera.w-z*camera.z)/3000.-(face>1.?.00015:0.),1.);
+        gl_Position=vec4(pos.x/lens.z*2.-1.,1.-pos.y/origin.z*2.,(v*camera.w-z*camera.z)/3000.-((face>1.&&face<1.5)||face>4.5?.00015:0.),1.);
         shade=dot(normal.xy,vec2(-.75*camera.x-.42*camera.y,.75*camera.y-.42*camera.x));
       }`);
     attach(gl.FRAGMENT_SHADER,`precision highp float;
@@ -118,7 +118,7 @@ const space = (() => {
         vec3 col=base*(.55+.44*k)+vec3(.02,.03,.04);
         if(face<.5)col=base*(.32+.68*k)*(.37+.74*pow(clamp(level,0.,1.),1.5))*(.6+.21*shade);
         if(face>1.5)col=base*.87+.15;
-        if(id==0.)col=face>1.5?vec3(.19,.24,.30):mix(vec3(.029,.038,.054),vec3(.12,.15,.20),step(12.,mod(gl_FragCoord.x-gl_FragCoord.y,14.)));
+        if(face>3.5)col=face>4.5?vec3(.19,.24,.30):mix(vec3(.029,.038,.054),vec3(.12,.15,.20),step(12.,mod(gl_FragCoord.x-gl_FragCoord.y,14.)));
         if(focused)col=face>1.5?vec3(1.):mix(col,vec3(1.),.21);
         frag=vec4(col,1.);
       }`);
@@ -138,7 +138,7 @@ const space = (() => {
     const fill=[],edge=[];
     features.forEach((f,index)=>{
       const [,v,,vertices,rings,tri]=f;
-      const add=(list,ix,height,face,nx=0,ny=0)=>list.push(vertices[ix][0]/10000,vertices[ix][1]/10000,height,v?.[0]||0,v?.[1]||0,v?index+1:0,nx,ny,face);
+      const add=(list,ix,height,face,nx=0,ny=0)=>list.push(vertices[ix][0]/10000,vertices[ix][1]/10000,height,v?.[0]||0,v?.[1]||0,v?index+1:0,nx,ny,v?face:face+3);
       for(const ix of tri)add(fill,ix,1,1);
       for(const ring of rings)ring.forEach((ix,j)=>{
         const next=ring[(j+1)%ring.length];add(edge,ix,1,2);add(edge,next,1,2);
