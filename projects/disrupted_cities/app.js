@@ -21,7 +21,7 @@ function header(ch=0,opening=false,mode=''){
     const ribs=path.map(([x,y])=>`M${x},20V${y}`).join('');
     return `<g class="profile-${i}" stroke="${i?'var(--pink)':'var(--blue)'}"><path d="${ribs}" opacity=".36"/><path d="M${path.join(' L')}"/></g>`;
   }).join('');
-  return `<header><div class="row"><a class="brand" href="#/"><svg viewBox="0 0 41 34" aria-hidden="true">${paths}</svg>${t(title,'灾害如何重塑城市出行')}</a>${ch?`<span class="chapter"><b>0${ch}</b>${names[ch]}</span>`:''}</div><nav class="nav">${opening?btn(t('Chapters','章节'),'menu','down')+btn(t('Info','资料'),'info'):`<span class="count">${mode}</span>`+btn(t('Menu','菜单'),'menu','hamb')}</nav></header>`;
+  return `<header><div class="row"><a class="brand" href="#/"><svg viewBox="0 0 41 34" aria-hidden="true">${paths}</svg>${t(title,'灾害如何重塑城市出行')}</a>${ch?`<span class="chapter"><b>0${ch}</b>${names[ch]}</span>`:''}</div><nav class="nav">${opening?btn(t('Video','视频'),'video','watch')+btn(t('Chapters','章节'),'menu','down')+btn(t('Info','资料'),'info'):`<span class="count">${mode}</span>`+btn(t('Menu','菜单'),'menu','hamb')}</nav></header>`;
 }
 function mapKey(high=false){return `<div class="mapkey ${high?'high':''}"><div class="keys">${keyPair(t('Higher share','份额上升'),t('Lower share','份额下降'))}</div><p class="sub">${t('900 pairs · Brighter arcs: top 180 changes','900 对 · 高亮份额变化最大的 180 对')}</p></div>`}
 function heatKey(left=false){return `<div class="mapkey heat ${left?'left':''}">${t('Predicted decline vs county mean','预测降幅相对县均值')}<p class="sub">${t('Percentage points','百分点')}</p><div class="ramp"></div><div class="spread" style="width:224px"><small>−5.5</small><small>0</small><small>+5.5</small></div><p class="sub">${t('Outlines: insufficient support','仅轮廓：样本支持不足')}</p></div>`}
@@ -90,7 +90,7 @@ async function render(resizing=false){
     if(r==='bridge'){
       await load('atlas');await Promise.all(regions.selection().map(i=>load(atlas[i].key)));
     }
-    if(['profiles','pattern','raw','scaling','response','ranking'].includes(r))await load('footprint');
+    if(['profiles','pattern','contexts','raw','scaling','response','ranking'].includes(r))await load('footprint');
     if(ch==='routines'&&['raw','scaling','response','ranking'].includes(r))await load('fieldData');
     if(ch==='routines'&&!['open','map','pair'].includes(r))await load('routines');
     if(r==='explore'&&ch==='routines'){
@@ -103,13 +103,14 @@ async function render(resizing=false){
     space.mount(null,{},continuing);$('#draw').style.opacity='';story.classList.remove('enter');document.body.classList.remove('light');
     if(!ch||r==='open')openScene(ch==='distances'?1:ch?2:0,prev);
     else if(r==='explore')explore(ch,prev===path);
-    else if(ch==='distances')distanceScene(r,prev);
+    else if(ch==='distances')distanceScene(r,prev,resizing);
     else routineScene(r,prev,resizing);
     geography.show(document.body.classList.contains('light')?path:'');
+    revealOpening(turns);
     if(!resizing&&prev!==current){void story.offsetWidth;story.classList.add('enter');if(small())scrollTo(0,0)}
-    if(resizing&&sheet.open)sheet.close();
+    if(resizing&&sheet.open&&!sheet.classList.contains('cinema'))sheet.close();
   }catch(e){
-    console.error(e);story.innerHTML=`<div class="loading"><h2>${t('This scene could not load','场景未能加载')}</h2><p>${t('Keep the data folder beside index.html.','请保留与 index.html 同级的 data 目录。')}</p>${btn('Retry','retry')} · <a href="#/">Home</a></div>`;
+    document.querySelector('#first-frame')?.remove();console.error(e);story.innerHTML=`<div class="loading"><h2>${t('This scene could not load','场景未能加载')}</h2><p>${t('Keep the data folder beside index.html.','请保留与 index.html 同级的 data 目录。')}</p>${btn('Retry','retry')} · <a href="#/">Home</a></div>`;
   }finally{if(turns===version)pending=false}
 }
 function move(n){
@@ -151,10 +152,29 @@ stage.addEventListener('touchend',e=>{
   if(Math.abs(dy)>75&&Math.abs(dy)>1.5*Math.abs(touch.clientX-e.changedTouches[0].clientX))move(Math.sign(dy));touch=null;
 },{passive:true});
 window.addEventListener('hashchange',()=>render());
-let resizing;
-new ResizeObserver(()=>{
-  if(stage.clientWidth===space.width&&stage.clientHeight===space.height)return;
-  cancelAnimationFrame(resizing);
-  resizing=requestAnimationFrame(()=>{sizeStage();render(true)});
-}).observe(stage);
-sizeStage();render();
+// Draw the actual first view even before the GPU is available. Keep the lightweight
+// pre-rendered frame until a non-zero live stage has painted and the basemap can replace it.
+function revealOpening(turns){
+  const cover=document.querySelector('#first-frame');if(!cover)return;
+  const map=document.querySelector('#ground img:not([hidden])');
+  const transition=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
+    if(turns!==version||!stage.clientWidth||!stage.clientHeight)return;
+    cover.classList.add('ready');setTimeout(()=>cover.remove(),360);
+  }));
+  if(map?.decode){
+    // The arc layer is self-contained. A stalled map must not trap the reader behind the poster.
+    Promise.race([map.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,750))]).then(transition);
+  }else transition();
+}
+let resizing,started=false;
+function fit(){
+  if(!stage.clientWidth||!stage.clientHeight)return;
+  if(started&&space.width===stage.clientWidth&&space.height===stage.clientHeight)return;
+  sizeStage();render(started);started=true;
+}
+function scheduleFit(){cancelAnimationFrame(resizing);resizing=requestAnimationFrame(fit)}
+if(typeof ResizeObserver==='function')new ResizeObserver(scheduleFit).observe(stage);
+window.addEventListener('resize',scheduleFit);
+window.addEventListener('pageshow',()=>{scheduleFit();if(started)space.refresh()});
+window.addEventListener('load',scheduleFit);
+fit();

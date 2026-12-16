@@ -65,35 +65,7 @@ function compareModels(mode){
   const probes=verticalProbe(v.map(p=>p[0]),{x,top:y(1.9),bottom:y(-.15)},k=>`P${pct(v[k][0])}&#10;${cols.map((j,n)=>names[n]+' '+v[k][j].toFixed(3)).join('&#10;')}`);
   return [chart(svg+paths+probes),redistribution.key(names,colors,styles)];
 }
-function contexts(kind){
-  const m=small(),measure=['groups','slope','income'].includes(kind)?kind:'deviation';
-  const specs={
-    income:[[-3.2,6],[-3,0,3,6],'Mean visited socioeconomic context','Change (%)',['Baseline','Post-event'],['#8199B6','#BA8A98']],
-    slope:[[-.16,.08],[-.15,-.1,-.05,0,.05],'Residential–visited slope','Difference-in-differences in β',['Slope'],['#BA8A98']],
-    groups:[[-13,14],[-10,0,10],'Residential income terciles',m?'Contrast (log points)':'Difference-in-differences (log points)',['Low','Middle','High'],['#8DA9A5','#C4B58F','#C59F8D']],
-    deviation:[[-.08,.08],[-.06,-.03,0,.03,.06],m?'Mean absolute deviation':'Mean absolute deviation from the residential mean',m?'Residential s.d.':'Residential standard deviations',['Deviation'],['#BA8A98']]
-  };
-  const [range,ticks,title,units,series,colors]=specs[measure],top=m?216:space.height*.29,bottom=space.height-(m?233:229);
-  const a=axes(range,[0,1],ticks,[],units,title,{},[m?106:space.width*.235,top,m?space.width-30:space.width*.86,bottom]);
-  let svg=a.svg+line(a.x(0),top,a.x(0),bottom,'#aab3ba',1.5);
-  L.events.forEach((e,i)=>{
-    const rows=measure==='groups'?e.groups.slice(0,3):measure==='income'?e.income:[e.context[measure==='slope'?1:0]];
-    const y0=top+(i+.5)*(bottom-top)/7;
-    svg+=textAt(a.left-13,y0+5,i===6?'Miami':e.name,m?11:18,'end',ink);
-    rows.forEach(([v,lo,hi],j)=>{
-      const y=y0+(j-(rows.length-1)/2)*(m?8:13),x=a.x(v),h=m?5:9,bar=measure==='groups';
-      if(bar)svg+=`<rect x="${Math.min(a.x(0),x)}" y="${y-h/2}" width="${Math.abs(x-a.x(0))}" height="${h}" fill="${colors[j]}"/>`;
-      svg+=line(a.x(lo),y,a.x(hi),y,bar?'#677079':colors[j],bar?1.3:2);
-      if(bar)svg+=line(a.x(lo),y-3,a.x(lo),y+3,muted)+line(a.x(hi),y-3,a.x(hi),y+3,muted);
-      else if(measure==='income'&&!j)svg+=`<rect x="${x-4}" y="${y-4}" width="8" height="8" stroke="${colors[j]}" stroke-width="2" fill="white"/>`;
-      else svg+=dot(x,y,m?4:6,colors[j]);
-    });
-    const digits=measure==='income'||measure==='groups'?2:4;
-    svg+=hit((a.left+a.right)/2,y0,`${e.name} · 95% CI&#10;${rows.map(([v,lo,hi],j)=>series[j]+' '+signed(v,digits)+' ['+signed(lo,digits)+', '+signed(hi,digits)+']').join('&#10;')}`,a.right-a.left,(bottom-top)/7);
-  });
-  return [chart(svg),series.map((name,j)=>symbol(name,colors[j],measure==='groups'?'swatch band':measure==='income'&&!j?'dot square':'dot')).join('')+'<span>95% cluster intervals</span>'];
-}
-function distanceScene(route,prev){
+function distanceScene(route,prev,resizing){
   const q=query(),mode=q.get('view'),days=q.get('window')==='14'?14:28;
   const go=path=>'distances/'+path;
   if(route==='cities'){
@@ -113,8 +85,10 @@ function distanceScene(route,prev){
     beat(1,4,t('Why the peak shifts','峰值为何偏移'),t('Days 0–27　 /　 Observed and modelled patterns','第 0–27 日 · 观测与模型形状'),t('Combining workplace geography with a distance shift matched the observed pattern more closely than a distance shift alone.','将职住地理与距离变化结合，比只考虑距离变化更贴近观测形状。'),choose('view',[['all','All models'],['distance','Distance only'],['gravity','Gravity'],['radiation','Extended radiation']],mode,'Compare models'),graph,keys,go('contexts'));
   }
   if(route==='contexts'){
-    const [panel,keys]=contexts(mode);
+    const {series,colors,kind}=contextSpace.model(mode);
+    const keys=series.map((name,j)=>symbol(name,colors[j],kind==='groups'?'swatch band':kind==='income'&&!j?'dot square':'dot')).join('')+'<span>95% cluster intervals</span>';
     const sentence=mode==='income'?t('Visited neighbourhood incomes fell in both Detroit and Pensacola, despite opposite shifts in trip distances.','底特律与彭萨科拉出行距离变化相反，到访社区的收入环境却都下降。'):mode==='groups'?t('Income groups in New Orleans shifted in different directions, even as the panel mean changed little.','新奥尔良面板均值变化很小，不同居住收入组却向不同方向移动。'):mode==='slope'?t('The relationship between residential and visited incomes flattened in Detroit and New Orleans.','底特律和新奥尔良的居住收入与到访收入的关系都变得平缓。'):t('Visited neighbourhood incomes moved closer to the panel’s residential mean in New Orleans but farther away in Detroit.','到访社区的收入环境在新奥尔良更接近面板居民的居住均值，在底特律则更远。');
-    beat(1,5,t('Which neighbourhoods changed?','到访的社区如何变化？'),mode==='income'?'Fixed resident panels　 /　 Two successive changes':t('Fixed resident panels　 /　 Change beyond the prior baseline trend','固定居民面板 · 扣除之前的基线变化'),sentence,choose('view',[['deviation','Deviation'],['income','Fig. 7A · Mean'],['slope','Fig. 7B · Slope'],['groups','Fig. 7C · Terciles']],mode,'Panel measure'),panel,keys,go('bridge'),t('Continue','继续'));
+    beat(1,5,t('Which neighbourhoods changed?','到访的社区如何变化？'),mode==='income'?'Fixed resident panels　 /　 Two successive changes':t('Fixed resident panels　 /　 Change beyond the prior baseline trend','固定居民面板 · 扣除之前的基线变化'),sentence,choose('view',[['deviation','Deviation'],['income','Fig. 7A · Mean'],['slope','Fig. 7B · Slope'],['groups','Fig. 7C · Terciles']],mode,'Panel measure'),'',keys,go('bridge'),t('Continue','继续'));
+    contextSpace.start(mode,!resizing);
   }
 }

@@ -19,11 +19,11 @@ const regions=(()=>{
         const x=m?space.width*.34:space.width*(j+.5)/3;
         const y=m?space.height*(.345+.192*j):space.height*.518;
         const width=m?Math.min(space.width*.56,space.height*.267):Math.min(space.width*.27,space.height*.51);
-        const gain=(m?width/28:Math.min(space.width*.013,space.height*.022))*(.2+.8*rise);
-        space.relief(atlas[i].key,'compare',1,[],[x,y,width,m?23:Math.min(42,48*space.height/space.width),-11,gain,j]);
+        const gain=(m?width/28:Math.min(space.width*.013,space.height*.022));
+        space.relief(atlas[i].key,'compare',1,[],[x,y,width,m?23:Math.min(42,48*space.height/space.width),-11,gain,j,rise]);
       });
     });
-    if(!reduced.matches)tween(1100,p=>{rise=p;space.refresh()});
+    if(!reduced.matches)tween(2060,p=>{rise=1-Math.cbrt(Math.max(0,1-p));space.refresh()});
   }
   return {selection,draw};
 })();

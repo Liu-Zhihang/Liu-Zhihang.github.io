@@ -48,7 +48,24 @@ function groupTables(){
   data+=section('02 · Fig. 4d · County error reduction',table(['County','Overall decline (pp)','RMSE gain (pp)','Tracts','Boundary passes'],fieldData.gain.map((v,i)=>[fieldData.units[i][1],...v])));
   return data;
 }
+function releaseFilm(){
+  const player=sheet.querySelector('video');
+  if(player){player.pause();player.removeAttribute('src');player.load()}
+  sheet.classList.remove('cinema');
+}
+function film(){
+  const label=t('Play video','播放视频');
+  modal(title,`<div class="cinema-screen"><video controls playsinline preload="metadata" poster="media/video_cover.webp" src="media/film.mp4" aria-label="${title}"></video><button class="play-film" aria-label="${label}"><span aria-hidden="true"></span></button></div><a class="film-direct" href="media/film.mp4" target="_blank" rel="noopener">${t('Open video directly','直接打开视频')} ↗</a>`);
+  sheet.classList.add('cinema');
+  const video=sheet.querySelector('video'),play=sheet.querySelector('.play-film');
+  video.addEventListener('play',()=>play.hidden=true);
+  video.addEventListener('ended',()=>play.hidden=false);
+  play.onclick=async()=>{try{await video.play()}catch{play.hidden=true;video.focus()}};
+  play.focus();
+}
 function modal(title,body){
+  releaseFilm();
+  if(!sheet.dataset.cleanup){sheet.addEventListener('close',()=>{if(!sheet.open)releaseFilm()});sheet.dataset.cleanup='1'}
   sheet.innerHTML=`<div class="sheetTop"><span>${t('How Disasters Reshape Urban Mobility','灾害如何重塑城市出行')}</span>${btn(t('Close  ×','关闭  ×'),'close')}</div><div class="sheetBody"><h2 id="sheet-title">${title}</h2>${body}</div>`;
   if(!sheet.open)sheet.showModal();sheet.scrollTop=0;sheet.querySelector('button').focus();
 }
@@ -56,7 +73,7 @@ function menu(){
   const link=(path,s)=>`<a href="#/${path}" ${path===current?'aria-current="page"':''}>${s}</a>`;
   const items=[['Two cities','A normal week?','Seven event profiles','A shared shape','Models','Visited contexts','Continue to 02'],['Two predictions','Similar averages','18-disaster map','Odds collapse','Who cuts back?','Rankings','Gradients']];
   const chapters=['distances','routines'].map((k,i)=>`<div class="toc"><h3>${link(k+'/open','0'+(i+1)+'　'+names[i+1])}</h3>${items[i].map((v,j)=>link(sequence[(i?10:2)+j],v)).join('')}${link(k+'/explore',t('Explore →','探索 →'))}</div>`).join('');
-  modal(t('Chapters','章节'),`<div class="menuGrid">${chapters}</div><div class="menuActions">${link('',t('Home','主页'))}${btn(t('Papers & data','论文与数据'),'info')}${btn(t('Data tables','数据表'),'tables')}${btn(t('Reset view','重置视角'),'reset')}${btn(t('Previous','上一步'),'back')}${current?btn(t('Resume other chapter','切换到另一章'),'resume'):''}${btn(t('中文导读','English'),'lang')}</div><p>${t('Drag a map to rotate. Click a grid arc or tract to inspect it. Use ← / → to turn pages, M for the menu and R to reset. With the 3D canvas focused, arrows rotate the view.','拖动地图旋转，点击线或普查区查看数据。用左右键翻页，M 打开菜单，R 重置。聚焦三维画布时方向键旋转视角。')}</p>`);
+  modal(t('Chapters','章节'),`<div class="menuGrid">${chapters}</div><div class="menuActions">${link('',t('Home','主页'))}${btn(t('Video','视频'),'video','watch')}${btn(t('Papers & data','论文与数据'),'info')}${btn(t('Data tables','数据表'),'tables')}${btn(t('Reset view','重置视角'),'reset')}${btn(t('Previous','上一步'),'back')}${current?btn(t('Resume other chapter','切换到另一章'),'resume'):''}${btn(t('中文导读','English'),'lang')}</div><p>${t('Drag a map to rotate. Click a grid arc or tract to inspect it. Use ← / → to turn pages, M for the menu and R to reset. With the 3D canvas focused, arrows rotate the view.','拖动地图旋转，点击线或普查区查看数据。用左右键翻页，M 打开菜单，R 重置。聚焦三维画布时方向键旋转视角。')}</p>`);
 }
 function info(){
   modal(t('Papers & data','论文与数据'),`<p>${t('What do averages hide when disaster disrupts a city?','一座城市遭遇灾害时，均值掩盖了什么？')}</p>`+papers.map((p,i)=>`<article><div class="kicker">0${i+1}　 /　 ${p.name}</div><h3>${p.title}</h3><div>${btn(t('View figures →','查看论文图 →'),`figure:${i}:1`)}${btn(t('Copy title','复制标题'),'copy:'+i)}</div></article>`).join('')+`<div class="menuGrid"><div><div class="kicker">Data access</div><p>${t('Individual mobility records are restricted by data licences. These local review materials are not a public data release.','个人移动记录受到数据许可限制。本地审阅材料不属于公开数据发布。')}</p>${btn(t('Aggregates & checks →','汇总表与检验 →'),'tables')}</div><div><div class="kicker">Study design</div><p>${t('The studies use different samples and time windows. Their event and resident counts are not additive.','两篇论文样本与窗口不同，不能合并计算事件或人数。')}</p>${btn(t('Read methods →','方法说明 →'),'methods')}</div></div><div class="menuActions">${btn(t('Chapters','章节'),'menu')}</div>`);
@@ -69,6 +86,7 @@ function gallery(i,n){
 async function resourceAction(id){
   const [key,a,b]=id.split(':');
   if(key==='close')sheet.close();
+  if(key==='video')film();
   if(key==='menu')menu();if(key==='info')info();
   if(key==='exploreSwitch')change('view',query().get('view')==='mean'?null:'mean');
   if(key==='lang'){sheet.close();localStorageSafe('language',isZH()?'en':'zh');render()}

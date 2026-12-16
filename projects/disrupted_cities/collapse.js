@@ -75,6 +75,84 @@ const oddsScene=(()=>{
     withLabel(c,277,624,'Ordinary-time activity odds, r/(1 − r)','center',20.5);
     c.restore();
   }
+  // Used only by #/routines/raw. The impact clock groups counties by physical
+  // event; its phase and ring footprint are visual cues, not a weather simulation.
+  function impactLayer(stems,geo,mobile){
+    const byEvent=new Map(),protectedDots=new Path2D();
+    const footprintScale=mobile?Math.min(1,space.width/680):Math.min(1.45,space.width/1320);
+    for(const stem of stems){
+      const {id,tier,x,y}=stem.point,unit=fieldData.link[id][0],event=F.points[id][3];
+      if(!byEvent.has(event))byEvent.set(event,new Map());
+      const anchors=byEvent.get(event);
+      // A county may have two different severity classes across the training halves.
+      const key=unit*3+tier;
+      if(!anchors.has(key)){
+        const [u,v]=geo(x+1,y),[r,s]=geo(x,y+1);
+        const ux=u-stem.x,uy=v-stem.y,vx=r-stem.x,vy=s-stem.y;
+        const scale=Math.hypot(ux,uy)||1;
+        anchors.set(key,{x:stem.x,y:stem.y,color:stem.color,tier,lines:[],
+          basis:[ux/scale,uy/scale,vx/scale,vy/scale]});
+      }
+      anchors.get(key).lines.push(stem);
+      const radius=mobile?1.35:2.26;
+      protectedDots.moveTo(stem.tx+radius,stem.ty);
+      protectedDots.arc(stem.tx,stem.ty,radius,0,Math.PI*2);
+    }
+    // Cut holes in the light overlay so the underlying raw odds marks never bleach.
+    const mask=document.createElement('canvas');
+    mask.width=space.ctx.canvas.width;mask.height=space.ctx.canvas.height;
+    const cut=mask.getContext('2d');cut.setTransform(space.ctx.getTransform());cut.fill(protectedDots);
+    return function paintImpact(c,elapsed){
+      // The canvas is already screen-blended. Avoid additive white-out in dense coastal units.
+      c.globalCompositeOperation='source-over';
+      for(const [event,anchors] of byEvent){
+        const phase=(elapsed/8400+(event*5%F.events.length)/F.events.length+.16)%1;
+        const t=phase/.37,active=t<1;
+        const strength=active?Math.sin(Math.PI*t)**.76:0;
+        const crowd=Math.min(1,Math.sqrt(7/anchors.size));
+        for(const {x,y,color,tier,lines,basis} of anchors.values()){
+          if(active){
+            // Project a fine, broken wavefront onto the local map plane, including on drag.
+            const size=footprintScale*(32+10*tier)*(.65+.35*crowd);
+            c.save();c.translate(x,y);c.transform(...basis,0,0);
+            c.strokeStyle=color;c.fillStyle=color;
+            for(const lag of [0,.17]){
+              const age=t-lag;if(age<0)continue;
+              const radius=size*(.08+.92*(1-(1-age)**2));
+              const gain=Math.sin(Math.PI*age)**.65*crowd*(lag ? .37 : .87);
+              c.beginPath();c.arc(0,0,radius,0,2*Math.PI);
+              c.globalAlpha=gain*.34;c.lineWidth=3.6;c.stroke();
+              c.globalAlpha=gain;c.lineWidth=1.15;c.stroke();
+              if(lag)continue;
+              for(let j=0;j<32;j++){
+                const a=(j/32+age*.057)*Math.PI*2;
+                const rad=radius*(1.04+.08*Math.sin(j*11.3+age*7));
+                const dx=Math.cos(a)*rad,dy=Math.sin(a)*rad;
+                if(j%8===0)flight.glow(c,dx,dy,4.7,color);
+                else c.fillRect(dx-.65,dy-.65,1.3,1.3);
+              }
+            }
+            c.globalAlpha=strength*crowd*.56;flight.glow(c,0,0,size*.72,color);c.restore();
+          }
+          for(const {tx,ty,delay} of lines){
+            // Keep the original drift; a brighter packet rises, stopping at this stratum's own tip.
+            const f=(elapsed/3200+delay)%1;
+            c.globalAlpha=.68*Math.sin(f*Math.PI);c.fillStyle=color;
+            c.fillRect(x+(tx-x)*f,y+(ty-y)*f,1.5,1.5);
+            if(!active)continue;
+            const u=(t-.22*delay)/.68;if(u<0||u>1)continue;
+            const front=flight.ease(u),tail=flight.ease(u-.19);
+            const px=x+(tx-x)*front,py=y+(ty-y)*front;
+            c.globalAlpha=Math.sin(Math.PI*u)*(.15+.18*crowd);c.lineWidth=mobile?.7:1.1;c.strokeStyle=color;
+            c.beginPath();c.moveTo(x+(tx-x)*tail,y+(ty-y)*tail);c.lineTo(px,py);c.stroke();
+            flight.glow(c,px,py,mobile?3.2:5.1,color);
+          }
+        }
+      }
+      c.globalCompositeOperation='destination-out';c.globalAlpha=1;
+      c.drawImage(mask,0,0,space.width,space.height);
+    };
+  }
   function enter(end,auto){
     const box=frame(),colors=palette.slice(),groups=[[],[],[]];let hc=false;
     fieldData.link.forEach(([unit,tier,drop,u,raw,res],id)=>{
@@ -108,7 +186,7 @@ const oddsScene=(()=>{
           const [ux,uy]=geo(x,y,(m?Math.min(117,H*.15):H*.236)*pos(raw));
           // A short lateral offset encodes ordinary odds, not a fabricated home location.
           const ax=ux+(pos(u)-.42)*(m?18:43),ay=uy;
-          if(!end)stems.push([bx,by,ax,ay,color,(id*.61803398875)%1]);
+          if(!end)stems.push({x:bx,y:by,tx:ax,ty:ay,color,delay:(id*.61803398875)%1,point:pt});
           const stop=box.px(u),step=flight.ease((p-delay)/.43);
           const dest=box.py(flight.mix(raw,res,stats));
           const bow=Math.sin(Math.PI*step);
@@ -130,7 +208,7 @@ const oddsScene=(()=>{
         }
       }
       c.globalAlpha=1;
-      if(!end)flow.add([0,0,space.width,space.height],stems,'none',true);
+      if(!end)flow.add([0,0,space.width,space.height],null,'none',impactLayer(stems,geo,m));
       if(arrival>0){c.save();c.globalAlpha=arrival;annotations(c,box,groups,colors,hc);c.restore()}
     }
     function read(pt,x,y){

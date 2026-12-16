@@ -34,7 +34,7 @@ const flow = (() => {
     toggle.textContent=playing?(zh?'暂停流光':'Pause flow'):(zh?'播放流光':'Play flow');
     toggle.setAttribute('aria-label',toggle.textContent);
     toggle.dataset.playing=String(playing);
-    if(layers[0]?.stems){toggle.title=zh?'光点沿活动分层的几率高度移动，并非人的行踪。':'Lights trace each group’s odds, not individual movements.';return}
+    if(layers[0]?.drawImpact){toggle.title=zh?'光点沿活动分层的几率高度移动，并非人的行踪。':'Lights trace each group’s odds, not individual movements.';return}
     toggle.title=zh?'双向光点仅表示无向连接，不表示实测速度或流向。':'Paired pulses trace undirected connections, not measured speed or direction.';
   }
   // Topological timing, not a reconstructed storm track. Seed each connected component at
@@ -64,14 +64,10 @@ const flow = (() => {
   function draw(){
     pen.clearRect(0,0,canvas.width,canvas.height);
     pen.globalCompositeOperation='lighter';
-    for(const {box,tracks,stems} of layers){
+    for(const {box,tracks,drawImpact} of layers){
       pen.save();pen.beginPath();pen.rect(...box);pen.clip();
-      if(stems){
-        for(const [x,y,x1,y1,color,delay] of tracks){
-          const f=(elapsed/3200+delay)%1;
-          pen.globalAlpha=.68*Math.sin(f*Math.PI);
-          pen.fillStyle=color;pen.fillRect(x+(x1-x)*f,y+(y1-y)*f,1.5,1.5);
-        }
+      if(drawImpact){
+        drawImpact(pen,elapsed);
         pen.restore();continue;
       }
       for(const track of tracks){
@@ -79,14 +75,19 @@ const flow = (() => {
         const cycle=elapsed/5600;
         const front=(cycle+1-.082*hop+.1*offset+10)%1;
         const pulse=Math.pow(Math.sin(Math.PI*front),6);
-        const count=bright?16:5;
+        const count=track.dense?(bright?36:12):(bright?16:5);
         pen.fillStyle=tint?'#ff628f':'#4eb9ff';
         const size=bright?1.14+weight:.86;
         pen.globalAlpha=(bright?.52:.34)*(.6+.75*pulse);
         // Every moving sample lies on this pair. Cosine easing slows dots at the same two real nodes.
         for(let j=0;j<count;j++){
           const u=.5-.5*Math.cos((j/count+offset+cycle)*Math.PI*2);
-          location(track,u);pen.fillRect(track.x,track.y,size,size);
+          location(track,u);
+          if(track.dense&&j%3===0){
+            const q=track.xy,last=q.length-2;
+            const x0=q[0]+(q[last]-q[0])*u,y0=q[1]+(q[last+1]-q[1])*u;
+            pen.fillRect(x0,y0,size,size);
+          }else pen.fillRect(track.x,track.y,size,size);
         }
         const phase=(cycle*1.4+offset)%1;
         if(!bright&&pulse<.42)continue;
@@ -116,8 +117,8 @@ const flow = (() => {
     if(!playing||document.hidden||dialog.open)return stop();
     if(!tick&&layers.length)tick=requestAnimationFrame(update);
   }
-  function add(box,tracks,mask,stems=false){
-    layers.push({box,tracks,stems});canvas.hidden=toggle.hidden=false;
+  function add(box,tracks,mask,drawImpact=null){
+    layers.push({box,tracks,drawImpact});canvas.hidden=toggle.hidden=false;
     canvas.style.maskImage=mask;
     label();if(playing)draw();sync();
   }

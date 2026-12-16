@@ -2,7 +2,7 @@
 const space = (() => {
   const surface=document.querySelector('#terrain'), overlay=document.querySelector('#draw');
   const surround=document.querySelector('#surround'), backdrop=surround.getContext('2d');
-  const gl=surface.getContext('webgl2',{alpha:true,antialias:true});
+  let gl=null,attempted=false; // The opening never waits on GPU setup.
   const ctx=overlay.getContext('2d');
   const ground=[...document.querySelectorAll('#ground img')];
   const blue='#429af5', rose='#f65080', rad=Math.PI/180;
@@ -12,7 +12,7 @@ const space = (() => {
   const mobile=()=>w<950;
   function resize(width,height){
     w=width; h=height; ratio=Math.min(2,Math.max(1,devicePixelRatio),Math.sqrt(7500000/(w*h)));
-    for(const c of [surface,overlay,surround]){c.width=Math.round(w*ratio);c.height=Math.round(h*ratio)}
+    overlay.width=Math.round(w*ratio);overlay.height=Math.round(h*ratio);
     ctx.setTransform(ratio,0,0,ratio,0,0);backdrop.setTransform(ratio,0,0,ratio,0,0);flow.resize(w,h,ratio);
   }
   function clean(){
@@ -52,6 +52,8 @@ const space = (() => {
     const top=0,btm=h;
     ctx.save();ctx.beginPath();ctx.rect(lo,top,hi-lo,btm-top);ctx.clip();
     const paths=[new Path2D(),new Path2D()], tracks=[];
+    // Secondary ground projection of the exact same endpoints. Never create an extra OD pair.
+    const dense=home||open, chords=[new Path2D(),new Path2D()];
     const glowScale=small||dual?.73:1;
     // Many Pensacola links converge near the waterfront. Keep the common area/height
     // mapping, but soften the additive bloom there so crossings retain their colour.
@@ -77,6 +79,10 @@ const space = (() => {
       ctx.lineWidth=(bright?1.18+2*weight:.74+weight*1.6)*glowScale;
       ctx.stroke(path);
       if(bright)paths[sign].addPath(path);
+      if(dense){
+        const end=xy.length-2;
+        chords[sign].moveTo(xy[0],xy[1]);chords[sign].lineTo(xy[end],xy[end+1]);
+      }
       // Dotted traces are additional samples of these curves, not extra OD records.
       if(!drag&&!dual){
         ctx.globalAlpha=bright?.76:.54;ctx.fillStyle=sign?'#ff99bc':'#79c8ff';
@@ -89,9 +95,12 @@ const space = (() => {
       for(const idx of [0,2*samples]){
         ctx.beginPath();ctx.arc(xy[idx],xy[idx+1],glowScale*(bright?1.48+weight:.78),0,Math.PI*2);ctx.fill();
       }
-      tracks.push({xy,tint:sign,bright,radius:glowScale*Math.sqrt(bloom)*(bright?8.6+weight*6:5.5),offset:(j*.61803398875)%1,hop:flow.depth(city,j),weight});
+      tracks.push({xy,tint:sign,bright,dense,radius:glowScale*Math.sqrt(bloom)*(bright?8.6+weight*6:5.5),offset:(j*.61803398875)%1,hop:flow.depth(city,j),weight});
     }
     ctx.globalCompositeOperation='lighter';
+    if(dense)chords.forEach((path,sign)=>{
+      ctx.strokeStyle=sign?rose:blue;ctx.lineWidth=small?.67:.92;ctx.globalAlpha=small?.27:.34;ctx.stroke(path);
+    });
     paths.forEach((path,n)=>{
       ctx.strokeStyle=n?rose:blue;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=8*ratio;ctx.globalAlpha=.36*bloom;ctx.lineWidth=2.4*glowScale;ctx.stroke(path);
       ctx.shadowBlur=0;ctx.globalAlpha=.58*bloom;ctx.lineWidth=.66*glowScale;ctx.strokeStyle=n?'#ff7f99':'#599eff';ctx.stroke(path);
@@ -100,42 +109,79 @@ const space = (() => {
   }
   // One VBO per active county. Heights interpolate on GPU, with no change of camera or colour scale.
   let program,buffer,count,loaded,params,transform;
-  const buffers=new WeakMap();
-  if(gl){
+  let buffers=new WeakMap(),particles=new WeakMap(),progress=1;
+  surface.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;refresh()});
+  surface.addEventListener('webglcontextrestored',()=>{
+    buffers=new WeakMap();particles=new WeakMap();loaded=null;attempted=false;refresh();
+  });
+  function initTerrain(){
+    if(attempted)return;
+    attempted=true;
+    try{
+      gl=surface.getContext('webgl2',{alpha:true,antialias:false});
+      if(!gl)return;
+      setupShader();
+    }catch(err){
+      console.warn('Using projected particle fallback:',err.message);gl=null;
+    }
+  }
+  function setupShader(){
     program=gl.createProgram();
     function attach(type,src){const s=gl.createShader(type);gl.shaderSource(s,'#version 300 es\n'+src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));gl.attachShader(program,s)}
     attach(gl.VERTEX_SHADER,`precision highp float;
       layout(location=0) in vec3 point; layout(location=1) in vec3 values; layout(location=2) in vec3 normal;
       uniform vec4 camera, lens; uniform vec3 origin;
-      out float value,level,shade; flat out float id,face;
+      uniform float points,assembly,density;
+      out float intensity;
+      out float value,level; flat out float id,face;
       void main(){
         vec2 p=point.xy*lens.x;
         float u=dot(p,vec2(camera.x,-camera.y)),v=dot(p,camera.yx);
         value=mix(values.x,values.y,lens.w); level=point.z; id=values.z; face=normal.z;
         float z=value*level*lens.y;
+        intensity=1.;gl_PointSize=1.;
+        if(points>0.){
+          // Seeded offsets disappear at the end. There is no spatial jitter in the final shape.
+          float f=smoothstep(0.,1.,assembly*1.45-normal.y*.45);
+          float spread=(1.-f)*(1.-f);
+          float a=normal.x*6.283185+spread*1.7;
+          u+=cos(a)*spread*lens.x*.35*(.1+normal.y);
+          v+=sin(a)*spread*lens.x*.26*(.1+normal.y);
+          z=mix((normal.y-.5)*lens.x*.46,z,f);
+          float peak=max(.0001,max(abs(values.x),abs(values.y)));
+          float sparse=face<.5?smoothstep(normal.x-.06,normal.x+.01,abs(value)/peak):1.;
+          intensity=sparse*(.44+.56*f)*(.56+.61*normal.y);
+          gl_PointSize=max(2.,density*((face>1.5?4.9:4.1)+1.8*normal.x));
+        }
         vec2 pos=origin.xy+vec2(u,-v*camera.z-z*camera.w);
         gl_Position=vec4(pos.x/lens.z*2.-1.,1.-pos.y/origin.z*2.,(v*camera.w-z*camera.z)/3000.-((face>1.&&face<1.5)||face>4.5?.00015:0.),1.);
-        shade=dot(normal.xy,vec2(-.75*camera.x-.42*camera.y,.75*camera.y-.42*camera.x));
+        if(points>0.)gl_Position.z-=.0025;
       }`);
     attach(gl.FRAGMENT_SHADER,`precision highp float;
-      in float value,level,shade;flat in float id,face;uniform float picking,focus;
+      in float value,level;flat in float id,face;uniform float picking,focus,points,glowGain;in float intensity;
       out vec4 frag;
       void main(){
         if(picking>0.){frag=vec4(mod(id,256.)/255.,floor(id/256.)/255.,0.,1.);return;}
         bool focused=(abs(focus-id)<.25 && id>0.);
         vec3 tint=value>0.?vec3(.259,.604,.96):vec3(.965,.314,.502);
         float k=pow(min(abs(value)/3.4,1.),.67);
-        vec3 base=mix(vec3(.345,.396,.47),tint,.12+.88*k);
-        vec3 col=base*(.55+.44*k)+vec3(.02,.03,.04);
-        if(face<.5)col=base*(.32+.68*k)*(.37+.74*pow(clamp(level,0.,1.),1.5))*(.6+.21*shade);
-        if(face>1.5)col=base*.87+.15;
-        if(face>3.5)col=face>4.5?vec3(.19,.24,.30):mix(vec3(.029,.038,.054),vec3(.12,.15,.20),step(12.,mod(gl_FragCoord.x-gl_FragCoord.y,14.)));
-        if(focused)col=face>1.5?vec3(1.):mix(col,vec3(1.),.21);
+        if(points>0.){
+          vec2 d=gl_PointCoord*2.-1.;float rr=dot(d,d);
+          if(rr>=1.||intensity<.01)discard;
+          float core=exp(-rr*20.);float halo=.16*exp(-rr*3.7);
+          float strength=face<.5?(.28+.47*level):face>1.5?.78:.95;
+          float br=(core+halo)*strength*intensity*(.60+.59*k)*glowGain;
+          vec3 colour=mix(tint,vec3(.94,.98,1.),focused?.75:core*(face>1.5?.52:.23));
+          frag=vec4(colour*br,br);return;
+        }
+        // Opaque triangles for supported tracts are used only for GPU picking.
+        if(face<3.5)discard;
+        vec3 col=face>4.5?vec3(.19,.24,.30):mix(vec3(.029,.038,.054),vec3(.12,.15,.20),step(12.,mod(gl_FragCoord.x-gl_FragCoord.y,14.)));
         frag=vec4(col,1.);
       }`);
     gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    params=Object.fromEntries(['camera','lens','origin','picking','focus'].map(n=>[n,gl.getUniformLocation(program,n)]));
+    params=Object.fromEntries(['camera','lens','origin','picking','focus','points','assembly','density','glowGain'].map(n=>[n,gl.getUniformLocation(program,n)]));
   }
   function upload(features){
     if(loaded===features)return;
@@ -167,9 +213,44 @@ const space = (() => {
     gl.viewport(0,0,surface.width,surface.height);gl.enable(gl.DEPTH_TEST);if(!append)gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.uniform4f(params.camera,cb,sb,sa,ca);gl.uniform4f(params.lens,width,gain,w,mix);
     gl.uniform3f(params.origin,cx,cy,h);gl.uniform1f(params.picking,+pick);gl.uniform1f(params.focus,selected);
+    gl.uniform1f(params.points,0);gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLES,0,count[0]);gl.drawArrays(gl.LINES,count[0],count[1]);
+    if(pick)return;
+    // A depth-only pass occludes rear roofs in the settled view. No solid estimate colour is written.
+    if(progress>=.69){
+      gl.colorMask(false,false,false,false);gl.uniform1f(params.picking,1);
+      gl.drawArrays(gl.TRIANGLES,0,count[0]);
+      gl.colorMask(true,true,true,true);gl.uniform1f(params.picking,0);
+    }
+    // Only missing data use the hatched base. Draw luminous surfaces as real point primitives.
+    const samples=dust.sample(loaded,width);
+    if(!particles.has(samples)){
+      const vao=gl.createVertexArray();gl.bindVertexArray(vao);
+      const vbo=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
+      gl.bufferData(gl.ARRAY_BUFFER,samples.points,gl.STATIC_DRAW);
+      for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,36,12*j)}
+      particles.set(samples,vao);
+    }
+    gl.bindVertexArray(particles.get(samples));gl.uniform1f(params.points,1);
+    gl.uniform1f(params.assembly,progress);gl.uniform1f(params.density,ratio*clamp(width/samples.size,.63,1.56));
+    if(progress<.69)gl.disable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    gl.uniform1f(params.glowGain,1);gl.drawArrays(gl.POINTS,0,samples.points.length/9);
+    // Translucent rear particles preserve the negative part of the surface behind the zero plane.
+    if(progress>=.69){
+      gl.depthFunc(gl.GREATER);gl.uniform1f(params.glowGain,1-.79*clamp((progress-.69)/.3,0,1));
+      gl.drawArrays(gl.POINTS,0,samples.points.length/9);
+    }
+    gl.depthMask(true);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);gl.bindVertexArray(buffers.get(loaded).vao);
+
   }
   function relief(id,view,mix=1,focus=[],lens=null){
+    if(surface.width!==overlay.width||surface.height!==overlay.height){
+      for(const c of [surface,surround]){c.width=overlay.width;c.height=overlay.height}
+      backdrop.setTransform(ratio,0,0,ratio,0,0);
+    }
+    initTerrain();progress=lens?.[7]??1;
     const features=maps[id].features;
     const tall=w/h<1.25;
     const size=Math.min(w*(tall?.71:.75),h*1.36);
@@ -202,18 +283,8 @@ const space = (() => {
     camera={project,height,features};
     if(gl){surface.hidden=false;upload(features);paint(false,!!lens?.[6])}
     else{
-      // CPU projection for browsers with WebGL disabled. Sort faces from far to near.
-      const order=features.slice().sort((f,g)=>(g[2][0]-f[2][0])*sb+(g[2][1]-f[2][1])*cb);
-      for(const f of order){
-        const z=height(f),v=f[3],col=z>0?blue:rose;
-        for(const ring of f[4]){
-          const top=ring.map(i=>project(v[i],z)),base=ring.map(i=>project(v[i]));
-          ctx.fillStyle=col;ctx.globalAlpha=.26;
-          if(f[1])for(let j=0;j<ring.length;j++){let n=(j+1)%ring.length;ctx.beginPath();for(const p of [base[j],base[n],top[n],top[j]])ctx.lineTo(...p);ctx.fill()}
-          ctx.globalAlpha=1;ctx.beginPath();top.forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.strokeStyle=f[1]?col:'#354456';ctx.stroke();
-          if(f[1]){ctx.globalAlpha=.5;ctx.fill();ctx.globalAlpha=1;marks.push([...project(f[2],z),f])}
-        }
-      }
+      dust.cpu(ctx,features,project,mix,progress,width);
+      for(const f of features)if(f[1])marks.push([...project(f[2],height(f)),f]);
     }
     if(lens){camera=null;return []}
     return focus.map(k=>{
