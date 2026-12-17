@@ -44,7 +44,8 @@ const redistribution=(()=>{
     const bright=['#FF8457','#6FC9FA','#B89AFF','#36E2BD','#FFCE57','#8CBFDD','#DDB98C'];
     const slots=[[-431,78], [292,-153],[-103,178],[119,137],[-289,-162],[384,9],[455,157]];
     const scale=(m?61:H*.143)/Math.max(...win.events.flatMap(e=>e.points.map(v=>Math.abs(v[0]))));
-    flight.base(c,geo,true,fade);
+    flight.base(c,geo,true,fade,p<.59);
+    if(p<.59)flight.regions(c,geo,fade*(1-ease((p-.34)/.2)),flow.time/1000,!p&&flow.running);
     [0,2,1,4,6,5,3].forEach((id,row)=>{
       const e=win.events[id],col=p<.59?bright[id]:colors[id],origin=geo(...footprint.sites[id]);
       const startAngle=(id-3)*.053;
@@ -67,6 +68,22 @@ const redistribution=(()=>{
         if(m)c.textAlign='center';c.fillText(abbreviations[id],lx+(m?0:lx>W/2?7:-7),ly);c.restore();
       }
       const linePoints=e.points.map(([v],j)=>position(j,v));
+      if(!p&&flow.running){
+        const elapsed=flow.time;
+        const breath=0.5+0.5*Math.sin(elapsed*0.002+id*1.1);
+        flight.glow(c,...origin,(m?16:26)+5*breath,col);
+        const pos=((elapsed*0.00045+id*0.143)%1)*18;
+        const k=Math.floor(pos),frac=pos-k;
+        const pX=mix(linePoints[k][0],linePoints[k+1][0],frac);
+        const pY=mix(linePoints[k][1],linePoints[k+1][1],frac);
+        flight.glow(c,pX,pY,m?7:12,col);
+        for(let dropIdx=0;dropIdx<19;dropIdx++){
+          const dPhase=(elapsed*0.00055+id*0.23+dropIdx*0.071)%1;
+          const bPt=position(dropIdx,0),tPt=linePoints[dropIdx];
+          c.save();c.globalAlpha*=Math.sin(Math.PI*dPhase);
+          flight.glow(c,mix(bPt[0],tPt[0],dPhase),mix(bPt[1],tPt[1],dPhase),m?3.2:5.4,col);c.restore();
+        }
+      }
       if(dailyLight>0){
         // Each ribbon is one observed event-day, never a copy of the window mean.
         // Day controls depth; coordinates interpolate to that event's own mean.
@@ -117,6 +134,9 @@ const redistribution=(()=>{
         c.save();c.globalAlpha=(1-align)*(2*open-1)*ease((p-.32)/.11);c.textAlign='right';c.font=m?'11px Arial':'16px Arial';c.fillStyle=p<.51?'#e3f0f7':'#263746';c.fillText(abbreviations[id],linePoints[0][0]-10,linePoints[0][1]+4);c.restore();
       }c.restore();
     });
+    if(!p&&!stage.classList.contains('in-flight')){
+      flow.add([0,0,W,H],null,'none',(pen,elapsed)=>{if(flow.running)space.refresh()});
+    }
     if(p>.76){
       // The final line is the uncentred first singular vector, not the pointwise mean.
       const amount=ease((p-.76)/.216),mode=win.phi.map((v,j)=>[a.x((j+1)/20),a.y(v)]);

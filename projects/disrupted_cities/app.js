@@ -156,7 +156,14 @@ window.addEventListener('hashchange',()=>render());
 // pre-rendered frame until a non-zero live stage has painted and the basemap can replace it.
 function revealOpening(turns){
   const cover=document.querySelector('#first-frame');if(!cover)return;
-  const map=document.querySelector('#ground img:not([hidden])');
+  const posterFull=document.querySelector('#first-frame .poster-full');
+  if(posterFull){
+    const fullImg=new Image();fullImg.src='media/opening.webp';
+    const setPosterLoaded=()=>posterFull.classList.add('loaded');
+    if(fullImg.decode)fullImg.decode().then(setPosterLoaded).catch(setPosterLoaded);
+    else fullImg.onload=setPosterLoaded;
+  }
+  const map=document.querySelector('#ground .ground-preview')||document.querySelector('#ground img:not([hidden])');
   const transition=()=>requestAnimationFrame(()=>requestAnimationFrame(()=>{
     if(turns!==version||!stage.clientWidth||!stage.clientHeight)return;
     cover.classList.add('ready');setTimeout(()=>cover.remove(),360);
@@ -165,6 +172,17 @@ function revealOpening(turns){
     // The arc layer is self-contained. A stalled map must not trap the reader behind the poster.
     Promise.race([map.decode().catch(()=>{}),new Promise(resolve=>setTimeout(resolve,750))]).then(transition);
   }else transition();
+}
+function prefetchPensacola(){
+  ['media/pensacola-hd-preview.webp','media/pensacola-hd.webp'].forEach(src=>{
+    const link=document.createElement('link');link.rel='prefetch';link.as='image';link.href=src;document.head.appendChild(link);
+  });
+  if(space.preloadCity)space.preloadCity('pensacola');
+}
+if('requestIdleCallback' in window){
+  window.addEventListener('load',()=>requestIdleCallback(prefetchPensacola,{timeout:2000}));
+}else{
+  window.addEventListener('load',()=>setTimeout(prefetchPensacola,1000));
 }
 let resizing,started=false;
 function fit(){

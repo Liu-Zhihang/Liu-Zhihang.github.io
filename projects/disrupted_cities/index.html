@@ -3,22 +3,30 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#07090d"><link rel="icon" href="data:,">
 <title>How Disasters Reshape Urban Mobility</title>
+<link rel="preload" href="media/opening-preview.webp" as="image" fetchpriority="high">
 <link rel="preload" href="media/opening.webp" as="image" fetchpriority="high">
+<link rel="preload" href="media/detroit-hd-preview.webp" as="image" fetchpriority="high">
+<link rel="preload" href="media/detroit-hd.webp" as="image" fetchpriority="high">
 <style>
   html,body{margin:0;background:#07090d;color:#f8fafc}
-  #first-frame{position:fixed;inset:0;z-index:9;pointer-events:none;background:#07090d url(media/opening.webp) center/cover no-repeat;text-align:center;font-family:"Avenir Next",sans-serif;transition:opacity .32s}
+  #first-frame{position:fixed;inset:0;z-index:9;pointer-events:none;background:#07090d;text-align:center;font-family:"Avenir Next",sans-serif;transition:opacity .32s;overflow:hidden}
+  #first-frame .poster-preview,#first-frame .poster-full{position:absolute;inset:-12px;background-position:center;background-size:cover;background-repeat:no-repeat;transition:opacity .4s ease-out}
+  #first-frame .poster-preview{background-image:url(media/opening-preview.webp);filter:blur(14px);transform:scale(1.06);z-index:1}
+  #first-frame .poster-full{background-image:url(media/opening.webp);opacity:0;z-index:2}
+  #first-frame .poster-full.loaded{opacity:1}
+  #first-frame .opening-title,#first-frame p{position:relative;z-index:3}
   #first-frame .opening-title{margin:10vh auto 10px;font-weight:600;max-width:93%;font-size:clamp(33px,min(4.8vw,8vh),91px);line-height:1.04;letter-spacing:-.054em;text-wrap:balance}
   #first-frame p{max-width:90%;margin:auto;color:#b8c0cc;font-size:clamp(18px,1.6vw,28px)}
   #first-frame.ready{opacity:0}#first-frame a{position:absolute;bottom:6vh;left:0;right:0;pointer-events:auto;color:white}
-  @media(max-width:650px){#first-frame{background-size:cover}#first-frame .opening-title{font-size:9vw}}
+  @media(max-width:650px){#first-frame .opening-title{font-size:9vw}}
 </style>
-<link rel="stylesheet" href="site.css"><link rel="preload" href="media/detroit-hd.webp" as="image">
+<link rel="stylesheet" href="site.css">
 </head><body>
-<div id="first-frame" aria-hidden="true"><div class="opening-title">How Disasters Reshape Urban Mobility</div><p>What do averages hide when disaster disrupts a city?</p></div>
+<div id="first-frame" aria-hidden="true"><div class="poster-preview"></div><div class="poster-full"></div><div class="opening-title">How Disasters Reshape Urban Mobility</div><p>What do averages hide when disaster disrupts a city?</p></div>
 <main id="stage">
   <div id="geography" aria-hidden="true" hidden><img alt=""><canvas></canvas></div>
   <div id="atmosphere" aria-hidden="true"></div>
-  <div id="ground" aria-hidden="true"><img hidden alt=""><img hidden alt=""></div>
+  <div id="ground" aria-hidden="true"><div class="ground-plane" hidden><img class="ground-preview" alt=""><img class="ground-full" alt=""></div><div class="ground-plane" hidden><img class="ground-preview" alt=""><img class="ground-full" alt=""></div></div>
   <canvas id="surround" hidden aria-hidden="true"></canvas>
   <canvas id="terrain" hidden aria-hidden="true"></canvas>
   <canvas id="draw" tabindex="0" aria-label="3D data. Drag to turn, arrow keys to orbit, Home to reset."></canvas>

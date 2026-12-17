@@ -78,7 +78,7 @@ function distanceScene(route,prev,resizing){
     space.mount(()=>{if(single)space.network(p?'pensacola':'detroit','single');else{space.network('detroit','dual',0,progress);space.network('pensacola','dual',1,progress)}},arcHandlers);
     if(!progress)tween(900,f=>{progress=f;space.refresh()});return;
   }
-  if(route==='profiles'||route==='pattern')return redistribution.show(route==='pattern',route==='pattern'&&prev==='distances/profiles',days,mode);
+  if(route==='profiles'||route==='pattern')return redistribution.show(route==='pattern',route==='pattern'&&(prev==='distances/profiles'||(prev==='distances/pattern'&&stage.classList.contains('in-flight'))),days,mode);
   if(route==='bridge')return regions.draw();
   paperMode();
   if(route==='week'){
@@ -93,7 +93,7 @@ function distanceScene(route,prev,resizing){
   }
   if(route==='contexts'){
     const {series,colors,kind}=contextSpace.model(mode);
-    const keys=series.map((name,j)=>symbol(name,colors[j],kind==='groups'?'swatch band':kind==='income'&&!j?'dot square':'dot')).join('')+'<span>95% cluster intervals</span>';
+    const keys=series.map((name,j)=>symbol(name,kind==='deviation'?'#6e7d8a':colors[j],kind==='groups'?'swatch band':kind==='income'&&!j?'dot square':'dot')).join('')+'<span>95% cluster intervals</span>';
     const sentence=mode==='income'?t('Visited neighbourhood incomes fell in both Detroit and Pensacola, despite opposite shifts in trip distances.','底特律与彭萨科拉出行距离变化相反，到访社区的收入环境却都下降。'):mode==='groups'?t('Income groups in New Orleans shifted in different directions, even as the panel mean changed little.','新奥尔良面板均值变化很小，不同居住收入组却向不同方向移动。'):mode==='slope'?t('The relationship between residential and visited incomes flattened in Detroit and New Orleans.','底特律和新奥尔良的居住收入与到访收入的关系都变得平缓。'):t('Visited neighbourhood incomes moved closer to the panel’s residential mean in New Orleans but farther away in Detroit.','到访社区的收入环境在新奥尔良更接近面板居民的居住均值，在底特律则更远。');
     beat(1,5,t('Which neighbourhoods changed?','到访的社区如何变化？'),mode==='income'?'Fixed resident panels　 /　 Two successive changes':t('Fixed resident panels　 /　 Change beyond the prior baseline trend','固定居民面板 · 扣除之前的基线变化'),sentence,choose('view',[['deviation','Deviation'],['income','Fig. 7A · Mean'],['slope','Fig. 7B · Slope'],['groups','Fig. 7C · Terciles']],mode,'Panel measure'),'',keys,go('bridge'),t('Continue','继续'));
     contextSpace.start(mode,!resizing);

@@ -28,10 +28,31 @@ const flight=(()=>{
       return [w*.5+(dx*co-dy*si)*factor,midY-(depth*sa+height*ca)*factor];
     };
   }
-  let cached;
-  function base(c,project,east,opacity){
+  let cached, countyAssignments=null;
+  function getCountyAssignments(){
+    if(countyAssignments)return countyAssignments;
+    if(typeof footprint==='undefined'||!footprint.sites||!footprint.counties)return null;
+    const sites=footprint.sites;
+    const cfgs=[{r:140},{r:150},{r:140},{r:140},{r:150},{r:150},{r:240,dy:.55}];
+    const assigned=[[],[],[],[],[],[],[]];
+    footprint.counties.forEach((ring,ringIdx)=>{
+      let sx=0,sy=0,n=ring.length/2;
+      for(let i=0;i<ring.length;i+=2){sx+=ring[i];sy+=ring[i+1]}
+      const cx=sx/n,cy=sy/n;
+      let bestId=-1,bestDist=Infinity;
+      sites.forEach((site,id)=>{
+        let dx=cx-site[0],dy=cy-site[1];
+        if(cfgs[id].dy)dy*=cfgs[id].dy;
+        const d=Math.hypot(dx,dy);
+        if(d<cfgs[id].r&&d<bestDist){bestDist=d;bestId=id}
+      });
+      if(bestId!==-1)assigned[bestId].push(ringIdx);
+    });
+    return(countyAssignments=assigned);
+  }
+  function base(c,project,east,opacity,showRegions=false){
     if(opacity<.001)return;
-    const key=[space.width,space.height,c.canvas.width,east,space.yaw,space.pitch,space.zoom].join(':');
+    const key=[space.width,space.height,c.canvas.width,east,space.yaw,space.pitch,space.zoom,showRegions].join(':');
     if(key!==cached?.key){
       const img=document.createElement('canvas');img.width=c.canvas.width;img.height=c.canvas.height;
       const g=img.getContext('2d');g.setTransform(c.getTransform());
@@ -87,6 +108,21 @@ const flight=(()=>{
         g.globalAlpha=east?.21:.073;glow(g,px,py,r,'#3899dc');g.globalAlpha=1;
       }
       g.clip(zones);g.strokeStyle='#88caf2a8';g.stroke(fine);g.strokeStyle='#73b6e156';g.stroke(fineGrid);
+      // Round 4: each city's metropolitan county cells take that city's curve colour (drawn above the slate county lines).
+      if(showRegions&&east){
+        const assigned=getCountyAssignments(), bright=['#FF8457','#6FC9FA','#B89AFF','#36E2BD','#FFCE57','#8CBFDD','#DDB98C'];
+        if(assigned)assigned.forEach((ringIndices,id)=>{
+          const col=bright[id], regionPath=new Path2D();
+          for(const idx of ringIndices){
+            const ring=footprint.counties[idx];
+            ring.forEach((_,i)=>{if(i%2===0)regionPath[i?'lineTo':'moveTo'](...project(ring[i],ring[i+1]))});regionPath.closePath();
+          }
+          g.save();g.lineJoin='round';
+          g.fillStyle=col;g.globalAlpha=.24;g.fill(regionPath);
+          g.strokeStyle=col;g.lineWidth=1.35;g.shadowColor=col;g.shadowBlur=5*c.getTransform().a;g.globalAlpha=.88;g.stroke(regionPath);
+          g.restore();
+        });
+      }
       g.restore();g.lineWidth=1.2;g.strokeStyle='#86cbe6ce';g.stroke(outlines);
       g.restore();silhouette.width=0;
       const fade=g.createLinearGradient(0,0,0,space.height);
@@ -95,6 +131,53 @@ const flight=(()=>{
       cached={key,img};
     }
     c.save();c.globalAlpha=opacity;c.drawImage(cached.img,0,0,space.width,space.height);c.restore();
+  }
+  // Round 4 living layer for Seven disasters: breathing glow on each city's coloured county cells and a soft shimmer sweeping across them.
+  let regionCache;
+  function regions(c,project,opacity,seconds,animate){
+    if(opacity<.001)return;
+    const assigned=getCountyAssignments();if(!assigned)return;
+    const bright=['#FF8457','#6FC9FA','#B89AFF','#36E2BD','#FFCE57','#8CBFDD','#DDB98C'];
+    const key=[space.width,space.height,c.canvas.width,space.yaw,space.pitch,space.zoom].join(':');
+    if(regionCache?.key!==key){
+      const paths=assigned.map(ringIndices=>{
+        const path=new Path2D();
+        for(const idx of ringIndices){
+          const ring=footprint.counties[idx];
+          ring.forEach((_,i)=>{if(i%2===0)path[i?'lineTo':'moveTo'](...project(ring[i],ring[i+1]))});path.closePath();
+        }
+        return path;
+      });
+      const centres=footprint.sites.map(site=>project(...site));
+      regionCache={key,paths,centres};
+    }
+    const {paths,centres}=regionCache;
+    c.save();
+    const fade=c.createLinearGradient(0,0,0,space.height);
+    for(const [v,a] of [[0,0],[.18,0],[.34,1],[.7,1],[.88,0],[1,0]])fade.addColorStop(v,`rgba(0,0,0,${a})`);
+    // Draw on an offscreen layer so the same vertical fade as the cached basemap applies.
+    const layer=document.createElement('canvas');layer.width=c.canvas.width;layer.height=c.canvas.height;
+    const g=layer.getContext('2d');g.setTransform(c.getTransform());g.lineJoin='round';
+    paths.forEach((path,id)=>{
+      const col=bright[id],[cx,cy]=centres[id];
+      const breath=animate?.5+.5*Math.sin(seconds*1.35+id*.9):.55;
+      g.save();
+      g.fillStyle=col;g.globalAlpha=.05+.09*breath;g.fill(path);
+      g.strokeStyle=col;g.lineWidth=1.5;g.shadowColor=col;g.shadowBlur=4+9*breath;g.globalAlpha=.35+.5*breath;g.stroke(path);
+      g.restore();
+      if(animate){
+        // Shimmer band travelling outward from the city anchor across its own cells.
+        const span=Math.max(space.width,space.height)*.16,phase=(seconds*.22+id*.143)%1,radius=phase*span;
+        g.save();g.clip(path);
+        const band=g.createRadialGradient(cx,cy,Math.max(0,radius-span*.22),cx,cy,radius+span*.22);
+        band.addColorStop(0,col+'00');band.addColorStop(.5,col);band.addColorStop(1,col+'00');
+        g.globalAlpha=.34*Math.sin(Math.PI*phase);g.fillStyle=band;g.fillRect(0,0,space.width,space.height);
+        g.restore();
+      }
+    });
+    g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='destination-in';g.fillStyle=fade;g.fillRect(0,0,layer.width,layer.height);
+    c.globalAlpha=opacity;c.drawImage(layer,0,0,space.width,space.height);
+    c.restore();layer.width=0;
   }
   // A single reversible timeline. Its first and last frames are the interactive views themselves.
   function controls(){
@@ -149,5 +232,5 @@ const flight=(()=>{
     replay.onclick=run;
     if(auto)run();
   }
-  return {base,world,play,controls,mix,ease,glow,trace};
+  return {base,world,play,controls,mix,ease,glow,trace,regions};
 })();

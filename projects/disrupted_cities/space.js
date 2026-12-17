@@ -4,7 +4,15 @@ const space = (() => {
   const surround=document.querySelector('#surround'), backdrop=surround.getContext('2d');
   let gl=null,attempted=false; // The opening never waits on GPU setup.
   const ctx=overlay.getContext('2d');
-  const ground=[...document.querySelectorAll('#ground img')];
+  const ground=[...document.querySelectorAll('#ground .ground-plane')].length?[...document.querySelectorAll('#ground .ground-plane')]:[...document.querySelectorAll('#ground img')];
+  const hdCache=new Map(), loadedHD=new Set();
+  function loadHD(city){
+    if(hdCache.has(city))return hdCache.get(city);
+    const img=new Image();img.src=`media/${city}-hd.webp`;
+    const p=(img.decode?img.decode():new Promise(r=>{img.onload=img.onerror=r})).then(()=>img).catch(()=>img);
+    hdCache.set(city,p);return p;
+  }
+  function preloadCity(city){loadHD(city).then(()=>loadedHD.add(city))}
   const blue='#429af5', rose='#f65080', rad=Math.PI/180;
   const peak=Math.max(...Object.values(networks).flatMap(d=>d.arcs.map(a=>Math.abs(a[4]))));
   let w,h,ratio,angle=0,pitch=0,zoom=1,drag=null,marks=[],camera,custom,frame,ticket;
@@ -16,7 +24,7 @@ const space = (() => {
     ctx.setTransform(ratio,0,0,ratio,0,0);backdrop.setTransform(ratio,0,0,ratio,0,0);flow.resize(w,h,Math.min(ratio,Math.sqrt(8500000/(w*h))));
   }
   function clean(){
-    flow.clear();ctx.clearRect(0,0,w,h);marks=[];camera=null;
+    flow.resetLayers();ctx.clearRect(0,0,w,h);marks=[];camera=null;
     surround.hidden=true;surface.hidden=true;ground.forEach(el=>el.hidden=true);
   }
   function network(city,view,i=0,progress=1){
@@ -41,7 +49,20 @@ const space = (() => {
     width*=zoom;gain*=zoom;
     // Image north is -Y in CSS. Perspective and origin match the arc projector below.
     plane.hidden=false;
-    if(plane.dataset.city!==city){plane.src=`media/${city}-hd.webp`;plane.dataset.city=city}
+    if(plane.dataset.city!==city){
+      plane.dataset.city=city;
+      const imgPrev=plane.querySelector?.('.ground-preview'), imgFull=plane.querySelector?.('.ground-full');
+      if(imgPrev)imgPrev.src=`media/${city}-hd-preview.webp`;
+      if(imgFull){
+        imgFull.src=`media/${city}-hd.webp`;
+        if(loadedHD.has(city)){
+          imgFull.style.transition='none';imgFull.style.opacity='1';
+        }else{
+          imgFull.style.transition='opacity .38s ease-out';imgFull.style.opacity='0';
+          loadHD(city).then(()=>{loadedHD.add(city);if(plane.dataset.city===city)imgFull.style.opacity='1'});
+        }
+      }else if(plane.tagName==='IMG'){plane.src=`media/${city}-hd.webp`}
+    }
     const span=width*1.75;
     Object.assign(plane.style,{width:span+'px',height:span/1.2+'px',left:(cx-span/2)+'px',top:(cy-span/2.4)+'px',transform:`perspective(${focal}px) rotateX(${90-a/rad}deg) rotateZ(${-b/rad}deg)`});
     // Fade at the type zones, without a rectangular crop around the data.
@@ -393,11 +414,11 @@ const space = (() => {
   overlay.onpointerup=overlay.onpointercancel=end;overlay.onpointerleave=()=>custom?.hover?.();overlay.ondblclick=reset;
   overlay.onkeydown=e=>{if(!frame)return;const delta={ArrowRight:[10,0],ArrowLeft:[-10,0],ArrowUp:[0,6],ArrowDown:[0,-6]}[e.key];if(delta){e.preventDefault();e.stopPropagation();turn(...delta)}else if(e.key==='Home')reset();else if(['+','-','='].includes(e.key)){zoom=clamp(zoom*(e.key==='-'?.9:1.1),.72,1.38);refresh()}};
   function mount(fn,handlers={},preserve=false){
-    cancelAnimationFrame(ticket);drag=null;custom=handlers;frame=fn;
+    cancelAnimationFrame(ticket);drag=null;custom=handlers;frame=fn;flow.clear();
     if(!preserve){angle=pitch=0;zoom=1}
     overlay.setAttribute('aria-label', 'Interactive projection. Drag to turn, use arrows to orbit, Home to reset. Open Menu for data tables.');
     overlay.style.maskImage='none';overlay.hidden=!fn;
     if(fn)renderFrame();else{clean();terrainLayers=[]}
   }
-  return {network,relief,mount,resize,reset,refresh,ctx,closest,mark:(...m)=>marks.push(m),get yaw(){return angle},get pitch(){return pitch},get zoom(){return zoom},get width(){return w},get height(){return h},get gpu(){return !!gl}};
+  return {network,relief,mount,resize,reset,refresh,ctx,closest,mark:(...m)=>marks.push(m),preloadCity,get yaw(){return angle},get pitch(){return pitch},get zoom(){return zoom},get width(){return w},get height(){return h},get gpu(){return !!gl}};
 })();

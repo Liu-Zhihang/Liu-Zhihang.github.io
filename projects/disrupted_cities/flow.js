@@ -25,9 +25,12 @@ const flow = (() => {
     cancelAnimationFrame(tick);tick=0;last=0;
   }
   function clear(){
-    stop();layers=[];
+    stop();elapsed=0;layers=[];
     canvas.hidden=toggle.hidden=true;
     pen.clearRect(0,0,canvas.width,canvas.height);
+  }
+  function resetLayers(){
+    layers=[];
   }
   function label(){
     const zh=document.documentElement.lang==='zh-CN';
@@ -236,5 +239,5 @@ const flow = (() => {
   quiet.addEventListener('change',()=>{playing=!quiet.matches;label();sync();if(!playing)pen.clearRect(0,0,canvas.width,canvas.height)});
   document.addEventListener('visibilitychange',sync);
   new MutationObserver(sync).observe(dialog,{attributes:true,attributeFilter:['open']});
-  return {resize,clear,add,depth,get time(){return elapsed},get running(){return playing}};
+  return {resize,clear,resetLayers,add,depth,get time(){return elapsed},get running(){return playing}};
 })();
