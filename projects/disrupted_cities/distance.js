@@ -1,5 +1,5 @@
 const distanceNames=['Lake Charles','Detroit','New Orleans','Pensacola','Chicago','Charleston','South Florida'];
-function pairedWeek(mode){
+function pairedWeek(mode,lanes){
   const m=small(),activity=mode==='activity',both=!activity&&mode!=='week';let svg='';
   const a=m?46:space.width*.284,b=m?space.width-26:space.width*.877;
   const yStart=m?219:Math.min(space.height*.3,282),hh=(space.height-yStart-(m?245:209))/2;
@@ -12,6 +12,7 @@ function pairedWeek(mode){
     const vals=activity?roll:points, ticks=activity?[7,14,21,27]:[0,.5,1];
     const x=u=>a+(b-a)*(activity?(u-6)/21:u);
     const y=v=>y0+(m?hh*.18:0)+(m?hh*.7:hh*.89)*(activity?(10-v)/35:(7-v)/12);
+    lanes.push({city,vals,activity,both,x,y});
     svg+=band(vals.map(p=>[x(p[0]),y(p[2])]),vals.map(p=>[x(p[0]),y(p[3])]),dim,.18);
     for(const k of (activity?[-20,-10,0,10]:[-4,0,4]))svg+=line(a,y(k),b,y(k),k?'#d7dadb':rule)+textAt(a-12,y(k)+4,k,m?10:13,'end');
     if(both)svg+=curve(vals.map(p=>[x(p[0]),y(p[4])]),dim,2,'5 5');
@@ -63,7 +64,8 @@ function compareModels(mode){
   const names=['Observed dominant pattern','Opportunity–distance','Gravity','Extended radiation','Distance-only'];
   const paths=cols.map((j,k)=>`<g opacity="${k<2||!ids.includes(mode)||ids[k]===mode?1:.16}">${curve(v.map(row=>[x(row[0]),y(row[j])]),colors[k],k===0?4.3:k===1?3.6:3,styles[k])}</g>`).join('');
   const probes=verticalProbe(v.map(p=>p[0]),{x,top:y(1.9),bottom:y(-.15)},k=>`P${pct(v[k][0])}&#10;${cols.map((j,n)=>names[n]+' '+v[k][j].toFixed(3)).join('&#10;')}`);
-  return [chart(svg+paths+probes),redistribution.key(names,colors,styles)];
+  const series=cols.map((j,k)=>({points:v.map(row=>[row[0],row[j],x(row[0]),y(row[j])]),color:colors[k],name:names[k],style:styles[k],alpha:k<2||!ids.includes(mode)||ids[k]===mode?1:.16}));
+  return [chart(svg+paths+probes),redistribution.key(names,colors,styles),series];
 }
 function distanceScene(route,prev,resizing){
   const q=query(),mode=q.get('view'),days=q.get('window')==='14'?14:28;
@@ -79,10 +81,15 @@ function distanceScene(route,prev,resizing){
   if(route==='profiles'||route==='pattern')return redistribution.show(route==='pattern',route==='pattern'&&prev==='distances/profiles',days,mode);
   if(route==='bridge')return regions.draw();
   paperMode();
-  if(route==='week')beat(1,2,t('A normal week?','这是正常的一周吗？'),t('Days 21–27　 /　 Compared with ordinary seven-day windows','第 21–27 日与平常七日窗口对比'),t('Activity was within its usual range in both cities, yet trips shifted towards longer distances in Detroit and shorter ones in Pensacola.','活动量都在正常范围，但底特律的出行偏向长途，彭萨科拉则偏向短途。'),choose('view',[['both','Both windows'],['week','Days 21–27'],['activity','Activity timeline']],mode,'Window'),pairedWeek(mode),symbol(mode==='activity'?'Rolling response':'Days 21–27','#243142','swatch')+(!mode||mode==='both'?symbol('Days 0–27','#8B9AAA','swatch dashed'):'')+symbol(t('Normal range','正常范围'),'#d7dadc','swatch band'),go('profiles'));
+  if(route==='week'){
+    const lanes=[];
+    beat(1,2,t('A normal week?','这是正常的一周吗？'),t('Days 21–27　 /　 Compared with ordinary seven-day windows','第 21–27 日与平常七日窗口对比'),t('Activity was within its usual range in both cities, yet trips shifted towards longer distances in Detroit and shorter ones in Pensacola.','活动量都在正常范围，但底特律的出行偏向长途，彭萨科拉则偏向短途。'),choose('view',[['both','Both windows'],['week','Days 21–27'],['activity','Activity timeline']],mode,'Window'),pairedWeek(mode,lanes),symbol(mode==='activity'?'Rolling response':'Days 21–27','#243142','swatch')+(!mode||mode==='both'?symbol('Days 0–27','#8B9AAA','swatch dashed'):'')+symbol(t('Normal range','正常范围'),'#d7dadc','swatch band'),go('profiles'));
+    premiere.week(lanes,!resizing&&prev!==current);
+  }
   if(route==='models'){
-    const [graph,keys]=compareModels(mode);
+    const [graph,keys,series]=compareModels(mode);
     beat(1,4,t('Why the peak shifts','峰值为何偏移'),t('Days 0–27　 /　 Observed and modelled patterns','第 0–27 日 · 观测与模型形状'),t('Combining workplace geography with a distance shift matched the observed pattern more closely than a distance shift alone.','将职住地理与距离变化结合，比只考虑距离变化更贴近观测形状。'),choose('view',[['all','All models'],['distance','Distance only'],['gravity','Gravity'],['radiation','Extended radiation']],mode,'Compare models'),graph,keys,go('contexts'));
+    premiere.models(series,!resizing&&prev!==current);
   }
   if(route==='contexts'){
     const {series,colors,kind}=contextSpace.model(mode);

@@ -31,7 +31,7 @@ const flight=(()=>{
   let cached;
   function base(c,project,east,opacity){
     if(opacity<.001)return;
-    const key=[space.width,space.height,east,space.yaw,space.pitch,space.zoom].join(':');
+    const key=[space.width,space.height,c.canvas.width,east,space.yaw,space.pitch,space.zoom].join(':');
     if(key!==cached?.key){
       const img=document.createElement('canvas');img.width=c.canvas.width;img.height=c.canvas.height;
       const g=img.getContext('2d');g.setTransform(c.getTransform());
@@ -39,13 +39,56 @@ const flight=(()=>{
       for(const ring of footprint.states){
         ring.forEach(([x,y],i)=>outlines[i?'lineTo':'moveTo'](...project(x,y)));outlines.closePath();
       }
-      g.fillStyle='#0c1823';g.fill(outlines);g.save();g.clip(outlines);
+      // Re-use the real state rings as a shallow, luminous continental shelf.
+      // No decorative points are plotted as sample locations.
+      const scale=Math.min(1.55,space.width/1290);
+      g.save();g.lineJoin='round';g.lineCap='round';
+      // Draw the union on a separate mask. Its outer glow follows the coast, not every state seam.
+      const silhouette=document.createElement('canvas');silhouette.width=img.width;silhouette.height=img.height;
+      const shore=silhouette.getContext('2d');shore.setTransform(c.getTransform());
+      shore.fillStyle='#4886a8';shore.fill(outlines);
+      g.shadowColor='#258ebe';g.shadowBlur=17*c.getTransform().a;
+      g.globalAlpha=.65;g.drawImage(silhouette,0,0,space.width,space.height);g.shadowBlur=0;g.globalAlpha=1;
+      for(let level=7;level>0;level--){
+        g.save();g.translate(0,level*scale);g.fillStyle='#08141f';g.fill(outlines);
+        g.strokeStyle=level===7?'#438abd96':'#36608460';g.lineWidth=.83;g.stroke(outlines);g.restore();
+      }
+      const ocean=g.createLinearGradient(0,space.height*.2,0,space.height*.84);
+      ocean.addColorStop(0,'#0b1b30');ocean.addColorStop(.62,'#122e41');ocean.addColorStop(1,'#0a2032');
+      g.fillStyle=ocean;g.fill(outlines);g.save();g.clip(outlines);
+      // A fine projected grid with crosshairs at major intersections; sample dots are separate.
+      const fineGrid=new Path2D(),majorGrid=new Path2D(),survey=new Path2D();
+      const step=east?20:40;
+      for(let x=-2800;x<=2800;x+=step){
+        const path=x%(step*5)===0?majorGrid:fineGrid;
+        path.moveTo(...project(x,0));path.lineTo(...project(x,3400));
+        if(path===majorGrid)for(let y=0;y<3400;y+=step*5){
+          survey.moveTo(...project(x-step*.26,y));survey.lineTo(...project(x+step*.26,y));
+          survey.moveTo(...project(x,y-step*.26));survey.lineTo(...project(x,y+step*.26));
+        }
+      }
+      for(let y=0;y<=3400;y+=step){
+        const path=y%(step*5)===0?majorGrid:fineGrid;
+        path.moveTo(...project(-2800,y));path.lineTo(...project(2800,y));
+      }
+      g.strokeStyle='#478bba32';g.lineWidth=.55;g.stroke(fineGrid);
+      g.strokeStyle='#73b6e14a';g.lineWidth=.78;g.setLineDash([3,4]);g.stroke(majorGrid);g.setLineDash([]);
+      g.strokeStyle='#9fdcff7a';g.lineWidth=.8;g.stroke(survey);
       const fine=new Path2D();
       for(const ring of footprint.counties){
         for(let i=0;i<ring.length;i+=2)fine[i?'lineTo':'moveTo'](...project(ring[i],ring[i+1]));
       }
-      g.lineWidth=.6;g.strokeStyle=east?'#254053':'#233b4c';g.stroke(fine);g.restore();
-      g.lineWidth=1.04;g.strokeStyle='#446379';g.stroke(outlines);
+      g.lineWidth=.80;g.strokeStyle=east?'#5384a2c4':'#55829eab';g.stroke(fine);
+      const centres=east?footprint.sites:fieldData.units.map(row=>[row[2],row[3]]);
+      const zones=new Path2D();
+      for(const [x,y] of centres){
+        const [px,py]=project(x,y);const r=scale*(east?122:46);
+        zones.moveTo(px+r,py);zones.ellipse(px,py,r,r*.61,0,0,Math.PI*2);
+        g.globalAlpha=east?.21:.073;glow(g,px,py,r,'#3899dc');g.globalAlpha=1;
+      }
+      g.clip(zones);g.strokeStyle='#88caf2a8';g.stroke(fine);g.strokeStyle='#73b6e156';g.stroke(fineGrid);
+      g.restore();g.lineWidth=1.2;g.strokeStyle='#86cbe6ce';g.stroke(outlines);
+      g.restore();silhouette.width=0;
       const fade=g.createLinearGradient(0,0,0,space.height);
       for(const [v,a] of [[0,0],[.18,0],[.34,1],[.7,1],[.88,0],[1,0]])fade.addColorStop(v,`rgba(0,0,0,${a})`);
       g.globalCompositeOperation='destination-in';g.fillStyle=fade;g.fillRect(0,0,space.width,space.height);

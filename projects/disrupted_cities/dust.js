@@ -4,10 +4,10 @@ const dust=(()=>{
   const cache=new WeakMap();
   const fract=v=>v-Math.floor(v);
   function sample(features,span){
-    const size=span<515?410:span<820?700:1050;
+    const size=span<515?520:span<820?920:1380;
     if(cache.get(features)?.size===size)return cache.get(features);
-    const points=[];
-    features.forEach(([,value,,vertices,rings,indices],index)=>{
+    const points=[],starts=[];
+    features.forEach(([,value,anchor,vertices,rings,indices],index)=>{
       if(!value)return;
       const [mean,routine]=value;
       let sequence=1+index*371;
@@ -16,13 +16,15 @@ const dust=(()=>{
       const jitter=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296};
       function emit(x,y,z,kind){
         const seed=fract(++sequence*.75487766625);
+        // The planar source is the same tract, not an invented trip. mu only gates its ground illumination.
+        starts.push(anchor[0]/10000,anchor[1]/10000,value[2]/100);
         points.push(x/10000,y/10000,z,mean,routine,index+1,seed,fract(sequence*.56984029099),kind);
       }
       // Uniform area sampling in each constrained triangle respects holes and disconnected polygons.
       for(let j=0;j<indices.length;j+=3){
         const [ax,ay]=vertices[indices[j]], [bx,by]=vertices[indices[j+1]], [cx,cy]=vertices[indices[j+2]];
         const area=Math.abs((bx-ax)*(cy-ay)-(by-ay)*(cx-ax))/2e8;
-        const n=Math.round(area*size*size*.127+fract(sequence*.97));
+        const n=Math.round(area*size*size*.54+fract(sequence*.97));
         for(let k=0;k<n;k++){
           const u=Math.sqrt((k+jitter())/n),v=fract(k*.61803398875+jitter()*.59);
           emit((1-u)*ax+u*((1-v)*bx+v*cx),(1-u)*ay+u*((1-v)*by+v*cy),1,1);
@@ -32,10 +34,10 @@ const dust=(()=>{
         for(let i=0;i<ring.length;i++){
           const [x,y]=vertices[ring[i]],[x2,y2]=vertices[ring[(i+1)%ring.length]];
           const dx=x2-x,dy=y2-y,length=Math.hypot(dx,dy)*size/10000;
-          const rim=Math.max(1,Math.round(length*.44));
+          const rim=Math.max(1,Math.round(length*1.28));
           for(let k=0;k<rim;k++)emit(x+dx*k/rim,y+dy*k/rim,1,2);
           // Allocate enough wall samples for either method; the shader thins them near zero.
-          const n=Math.round(length*size*.00135*Math.max(Math.abs(mean),Math.abs(routine)));
+          const n=Math.round(length*size*.0052*Math.max(Math.abs(mean),Math.abs(routine)));
           for(let k=0;k<n;k++){
             const u=(k+jitter())/n;
             emit(x+dx*u,y+dy*u,jitter(),0);
@@ -43,7 +45,7 @@ const dust=(()=>{
         }
       }
     });
-    const data={size,points:new Float32Array(points)};cache.set(features,data);return data;
+    const data={size,points:new Float32Array(points),starts:new Float32Array(starts)};cache.set(features,data);return data;
   }
   // CPU fallback has the same positions and signed heights. Cache tiny radial sprites per colour.
   const dots=new Map();
@@ -71,13 +73,13 @@ const dust=(()=>{
       c.fillStyle=hatch;c.fill('evenodd');c.lineWidth=.68;c.strokeStyle='#29374a';c.stroke();
     }
     c.globalCompositeOperation='lighter';
-    for(let i=0;i<p.length;i+=9){
+    for(let i=0;i<p.length;i+=18){
       const v=p[i+3]*(1-mix)+p[i+4]*mix,seed=p[i+6],kind=p[i+8];
       if(kind===0&&seed>Math.abs(v)/Math.max(.0001,Math.abs(p[i+3]),Math.abs(p[i+4])))continue;
       const f=Math.min(1,Math.max(0,progress*1.45-p[i+7]*.45)),k=(1-f)**2;
       const [x,y]=project([(p[i]+k*(seed-.5)*.53)*10000,(p[i+1]+k*(p[i+7]-.5)*.53)*10000],v*p[i+2]*(1-k));
       const r=Math.max(1.1,Math.min(width/size,1.2)*(kind===2?2:1.7)*(.8+seed*.55));
-      c.globalAlpha=(kind===0?.16+p[i+2]*.16:kind===2?.64:.72)*(.4+.6*f);
+      c.globalAlpha=(kind===0?.08+p[i+2]*.12:kind===2?.44:.46)*(.4+.6*f);
       c.drawImage(sprite(v>0),x-r,y-r,r*2,r*2);
     }
     c.restore();

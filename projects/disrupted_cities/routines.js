@@ -90,7 +90,7 @@ function ranking(auto){
   }
   beat(2,5,t('Before a disaster','灾害发生前'),t('10,728 census tracts　 /　 95th minus 5th percentile','10,728 个普查区 · 第 95 分位减第 5 分位'),t('Ranking neighbourhoods by everyday routines revealed a gradient in later declines that daily averages missed.','按居民日常习惯对社区排序，能看到日均值排序未能显示的灾中降幅梯度。'),options,chart(svg),series.map(k=>k==='chi'?symbol('Everyday routines · χ','#337BAC','swatch'):symbol('Daily average · μ','#8C7EA8','swatch dashed')).join('')+symbol('95% intervals',rule,'swatch band'),'routines/ranking?view=gain',t('Test the forecasts','检验预测'));
 }
-function gradients(){
+function gradients(auto){
   const k=query().get('view'),tier=['weak','middle'].includes(k)?k:'strong',v=F.grad[tier],m=small();
   const obs='#337BAC',agg='#D5697F';
   const a=axes([-.232,.215],[-.145,.14],[-.2,-.1,0,.1,.2],[-.1,0,.1],m?'Observed correlation (r)':`Observed ${tier==='strong'?'severe-disruption ':''}correlation (r)`,m?'Predicted correlation (r)':'Calibrated Eq. 1 predicted correlation (r)',{},m?null:[space.width*.205,space.height*.29,space.width*.710,space.height-235]);
@@ -118,6 +118,7 @@ function gradients(){
   });
   for(let j=1;j<=2;j++)svg+=stat(j-1,j===1?'Residents’ routines':'Daily average',v.points.filter(d=>d[j]*d[0]>0).length+' of 6',t('Directions matched','方向一致'));
   beat(2,6,t('When the sign flips','当预测方向反转'),t('Six socioeconomic characteristics　/　Calibrated predictions','六项社会经济特征 · 校准预测'),tier==='strong'?t('Under severe disruption, predictions based on daily averages reversed five of six socioeconomic gradients.','在严重扰动下，基于日均值的预测反转了六项社会经济梯度中的五项。'):t('The observed socioeconomic profile aligns more closely with everyday routines as disruptions intensify.','扰动增强时，实测社会经济差异与日常习惯的关联方向更一致。'),choose('view',[['weak','Mild disruption'],['middle','Moderate disruption'],['strong','Severe disruption']],tier,'Severity'),chart(svg),symbol(tier==='strong'?'Routines (r = 0.985)':'Residents’ routines',obs)+symbol(tier==='strong'?'Aggregate (r = −0.388)':'Daily average',agg,'dot square'),'routines/explore',t('Explore the maps','地图探索'));
+  premiere.gradients(a,v.points,auto);
 }
 function routineScene(r,prev,resizing){
   const mode=query().get('view');
@@ -130,5 +131,5 @@ function routineScene(r,prev,resizing){
   }
   if(r==='pair')return pairScene();
   if(r==='raw'||r==='scaling')return oddsScene(r==='scaling',r==='scaling'&&prev==='routines/raw');
-  paperMode();if(r==='response')response(mode,!resizing);if(r==='ranking')ranking(!resizing);if(r==='gradients')gradients();
+  paperMode();if(r==='response')response(mode,!resizing);if(r==='ranking')ranking(!resizing);if(r==='gradients')gradients(!resizing&&prev!==current);
 }

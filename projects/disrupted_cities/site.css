@@ -81,7 +81,7 @@ h1,h2,h3,p{margin:0}h1,h2{letter-spacing:-.054em;line-height:1.04}h1{font-size:7
 .forming .flight-control{position:absolute;right:4vw;top:17%;margin:0;color:var(--ink)}
 .in-flight .forming .plot{opacity:var(--reveal);pointer-events:none}.in-flight .forming .hit{pointer-events:none}.in-flight .forming .tools{visibility:hidden}
 .flight-night :is(.forming,.paper-pattern,.paper-odds) .heading{text-shadow:0 0 8px #07090d;color:#f8fafc}
-#stage:not(.in-flight)[data-page="models"] .plot polyline,#stage:not(.in-flight)[data-page="week"] .plot polyline,#stage:not(.in-flight)[data-page="ranking"] #story:not(.forming) .plot polyline{animation:ink-on 1.55s cubic-bezier(.24,.72,.2,1) both}
+#stage:not(.in-flight)[data-page="ranking"] #story:not(.forming) .plot polyline{animation:ink-on 1.55s cubic-bezier(.24,.72,.2,1) both}
 @keyframes ink-on{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @media(min-width:950px) and (max-width:1300px){.forming .flight-control{top:20%;right:2vw;width:157px}.forming .flight-control input{width:90px}.forming .heading{top:95px}}
 @media(max-width:949px){.forming .flight-control{right:4%;top:139px;width:46%;white-space:nowrap;font-size:11px;margin:0;gap:0 7px}.forming .flight-control input{width:54%}.forming .flight-control button{min-height:32px;font-size:12px}.forming .flight-control output{font-size:10px}.forming .tools{left:4%;width:40%;justify-content:start}.forming .tools select{max-width:100%}.forming .heading h2{font-size:clamp(19px,5.3vw,29px)}.forming .heading{top:67px}.forming .heading .kicker{margin-top:5px}.forming .legend{bottom:150px}}

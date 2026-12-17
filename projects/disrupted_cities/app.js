@@ -90,7 +90,7 @@ async function render(resizing=false){
     if(r==='bridge'){
       await load('atlas');await Promise.all(regions.selection().map(i=>load(atlas[i].key)));
     }
-    if(['profiles','pattern','contexts','raw','scaling','response','ranking'].includes(r))await load('footprint');
+    if(['week','models','profiles','pattern','contexts','raw','scaling','response','ranking'].includes(r))await load('footprint');
     if(ch==='routines'&&['raw','scaling','response','ranking'].includes(r))await load('fieldData');
     if(ch==='routines'&&!['open','map','pair'].includes(r))await load('routines');
     if(r==='explore'&&ch==='routines'){

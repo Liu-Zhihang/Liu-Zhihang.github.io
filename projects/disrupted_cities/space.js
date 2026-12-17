@@ -11,9 +11,9 @@ const space = (() => {
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const mobile=()=>w<950;
   function resize(width,height){
-    w=width; h=height; ratio=Math.min(2,Math.max(1,devicePixelRatio),Math.sqrt(7500000/(w*h)));
+    w=width; h=height; ratio=Math.min(2.5,Math.max(1.35,devicePixelRatio),Math.sqrt(13500000/(w*h)));
     overlay.width=Math.round(w*ratio);overlay.height=Math.round(h*ratio);
-    ctx.setTransform(ratio,0,0,ratio,0,0);backdrop.setTransform(ratio,0,0,ratio,0,0);flow.resize(w,h,ratio);
+    ctx.setTransform(ratio,0,0,ratio,0,0);backdrop.setTransform(ratio,0,0,ratio,0,0);flow.resize(w,h,Math.min(ratio,Math.sqrt(8500000/(w*h))));
   }
   function clean(){
     flow.clear();ctx.clearRect(0,0,w,h);marks=[];camera=null;
@@ -41,7 +41,7 @@ const space = (() => {
     width*=zoom;gain*=zoom;
     // Image north is -Y in CSS. Perspective and origin match the arc projector below.
     plane.hidden=false;
-    if(plane.dataset.city!==city){plane.src=`data/${city}-night.webp`;plane.dataset.city=city}
+    if(plane.dataset.city!==city){plane.src=`media/${city}-hd.webp`;plane.dataset.city=city}
     const span=width*1.75;
     Object.assign(plane.style,{width:span+'px',height:span/1.2+'px',left:(cx-span/2)+'px',top:(cy-span/2.4)+'px',transform:`perspective(${focal}px) rotateX(${90-a/rad}deg) rotateZ(${-b/rad}deg)`});
     // Fade at the type zones, without a rectangular crop around the data.
@@ -53,14 +53,14 @@ const space = (() => {
     ctx.save();ctx.beginPath();ctx.rect(lo,top,hi-lo,btm-top);ctx.clip();
     const paths=[new Path2D(),new Path2D()], tracks=[];
     // Secondary ground projection of the exact same endpoints. Never create an extra OD pair.
-    const dense=home||open, chords=[new Path2D(),new Path2D()];
+    const dense=home||open, chords=[new Path2D(),new Path2D()],strands=[new Path2D(),new Path2D()];
     const glowScale=small||dual?.73:1;
     // Many Pensacola links converge near the waterfront. Keep the common area/height
     // mapping, but soften the additive bloom there so crossings retain their colour.
     const bloom=city==='pensacola'?.58:1;
     for(let j=map.arcs.length-1;j>=0;j--){
       const [x0,y0,x1,y1,pp]=map.arcs[j],r=Math.abs(pp)/peak,sign=pp>0?0:1;
-      const bright=j<180, samples=drag?16:bright?56:28;
+      const bright=j<180, samples=drag?18:bright?78:36;
       const path=new Path2D(), xy=new Float32Array((samples+1)*2);
       // Preserve the common zero and ordering while giving smaller measured changes legible relief.
       const lift=gain*Math.pow(r,.72)*(dual||city==='pensacola'?1:.69);
@@ -82,6 +82,14 @@ const space = (() => {
       if(dense){
         const end=xy.length-2;
         chords[sign].moveTo(xy[0],xy[1]);chords[sign].lineTo(xy[end],xy[end+1]);
+        // Two inner filaments per pair. Endpoints remain the original grid-cell centres.
+        for(const portion of [.33,.67]){
+          strands[sign].moveTo(xy[0],xy[1]);
+          for(let k=1;k<=samples;k++){
+            const f=k/samples,gx=xy[0]+f*(xy[end]-xy[0]),gy=xy[1]+f*(xy[end+1]-xy[1]);
+            strands[sign].lineTo(gx+(xy[k*2]-gx)*portion,gy+(xy[k*2+1]-gy)*portion);
+          }
+        }
       }
       // Dotted traces are additional samples of these curves, not extra OD records.
       if(!drag&&!dual){
@@ -95,11 +103,12 @@ const space = (() => {
       for(const idx of [0,2*samples]){
         ctx.beginPath();ctx.arc(xy[idx],xy[idx+1],glowScale*(bright?1.48+weight:.78),0,Math.PI*2);ctx.fill();
       }
-      tracks.push({xy,tint:sign,bright,dense,radius:glowScale*Math.sqrt(bloom)*(bright?8.6+weight*6:5.5),offset:(j*.61803398875)%1,hop:flow.depth(city,j),weight});
+      tracks.push({xy,tint:sign,bright,dense,radius:glowScale*Math.sqrt(bloom)*(bright?8.6+weight*6:5.5),rank:j,offset:(j*.61803398875)%1,hop:flow.depth(city,j),weight});
     }
     ctx.globalCompositeOperation='lighter';
     if(dense)chords.forEach((path,sign)=>{
       ctx.strokeStyle=sign?rose:blue;ctx.lineWidth=small?.67:.92;ctx.globalAlpha=small?.27:.34;ctx.stroke(path);
+      ctx.globalAlpha=small?.115:.225;ctx.lineWidth=small?.55:.79;ctx.stroke(strands[sign]);
     });
     paths.forEach((path,n)=>{
       ctx.strokeStyle=n?rose:blue;ctx.shadowColor=ctx.strokeStyle;ctx.shadowBlur=8*ratio;ctx.globalAlpha=.36*bloom;ctx.lineWidth=2.4*glowScale;ctx.stroke(path);
@@ -109,6 +118,7 @@ const space = (() => {
   }
   // One VBO per active county. Heights interpolate on GPU, with no change of camera or colour scale.
   let program,buffer,count,loaded,params,transform;
+  let terrainLayers=[],signature='',startTime=0,clock=0,selectionTime=0,selectedId='';
   let buffers=new WeakMap(),particles=new WeakMap(),progress=1;
   surface.addEventListener('webglcontextlost',e=>{e.preventDefault();gl=null;refresh()});
   surface.addEventListener('webglcontextrestored',()=>{
@@ -131,7 +141,8 @@ const space = (() => {
     attach(gl.VERTEX_SHADER,`precision highp float;
       layout(location=0) in vec3 point; layout(location=1) in vec3 values; layout(location=2) in vec3 normal;
       uniform vec4 camera, lens; uniform vec3 origin;
-      uniform float points,assembly,density;
+      layout(location=3) in vec3 source;
+      uniform float points,assembly,density,seconds,emphasis,focus;
       out float intensity;
       out float value,level; flat out float id,face;
       void main(){
@@ -141,17 +152,28 @@ const space = (() => {
         float z=value*level*lens.y;
         intensity=1.;gl_PointSize=1.;
         if(points>0.){
-          // Seeded offsets disappear at the end. There is no spatial jitter in the final shape.
-          float f=smoothstep(0.,1.,assembly*1.45-normal.y*.45);
-          float spread=(1.-f)*(1.-f);
-          float a=normal.x*6.283185+spread*1.7;
-          u+=cos(a)*spread*lens.x*.35*(.1+normal.y);
-          v+=sin(a)*spread*lens.x*.26*(.1+normal.y);
-          z=mix((normal.y-.5)*lens.x*.46,z,f);
+          // Start on the source tract plane; gather horizontally before extruding.
+          float seed=normal.y;
+          float gather=smoothstep(.06,.60,assembly-.08*seed);
+          float rise=smoothstep(.32,.91,assembly-.09*seed);
+          float sweep=sin(6.283185*(seed+.37*seconds));
+          vec2 track=mix(source.xy,point.xy,.55+.44*sweep);
+          vec2 xy=mix(track,point.xy,gather)*lens.x;
+          u=dot(xy,vec2(camera.x,-camera.y));v=dot(xy,camera.yx);
+          float wave=pow(.5+.5*cos(6.283185*(length(point.xy)*3.1-seconds*.235)),7.);
+          float bead=fract(seconds*.17+normal.x);
+          // Moving wall sparks stay between zero and their measured cap. Roof vertices never drift.
+          if(face<.5 && seed<.21)level=bead;
+          z=value*level*lens.y*rise;
           float peak=max(.0001,max(abs(values.x),abs(values.y)));
           float sparse=face<.5?smoothstep(normal.x-.06,normal.x+.01,abs(value)/peak):1.;
-          intensity=sparse*(.44+.56*f)*(.56+.61*normal.y);
-          gl_PointSize=max(2.,density*((face>1.5?4.9:4.1)+1.8*normal.x));
+          float glint=pow(.5+.5*cos(6.283185*(normal.x+seconds*(.3+seed*.4))),12.);
+          float breath=.89+.11*sin(seconds*2.4+7.*point.y);
+          float ground=(.18+.44*source.z)*(.58+.32*sweep);
+          float settled=breath*(.62+wave*.65+glint*.85+normal.y*.28);
+          if(abs(focus-id)<.25 && id>0.)settled*=1.65+emphasis*1.2+wave*.75;
+          intensity=sparse*mix(ground,settled,smoothstep(.22,1.,assembly));
+          gl_PointSize=max(2.1,density*((face>1.5?4.1:3.3)+1.4*normal.x+.48*glint));
         }
         vec2 pos=origin.xy+vec2(u,-v*camera.z-z*camera.w);
         gl_Position=vec4(pos.x/lens.z*2.-1.,1.-pos.y/origin.z*2.,(v*camera.w-z*camera.z)/3000.-((face>1.&&face<1.5)||face>4.5?.00015:0.),1.);
@@ -181,7 +203,7 @@ const space = (() => {
       }`);
     gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
     gl.useProgram(program);
-    params=Object.fromEntries(['camera','lens','origin','picking','focus','points','assembly','density','glowGain'].map(n=>[n,gl.getUniformLocation(program,n)]));
+    params=Object.fromEntries(['camera','lens','origin','picking','focus','points','assembly','density','glowGain','seconds','emphasis'].map(n=>[n,gl.getUniformLocation(program,n)]));
   }
   function upload(features){
     if(loaded===features)return;
@@ -229,9 +251,13 @@ const space = (() => {
       const vbo=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vbo);
       gl.bufferData(gl.ARRAY_BUFFER,samples.points,gl.STATIC_DRAW);
       for(let j=0;j<3;j++){gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,3,gl.FLOAT,false,36,12*j)}
+      const origins=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,origins);
+      gl.bufferData(gl.ARRAY_BUFFER,samples.starts,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(3);gl.vertexAttribPointer(3,3,gl.FLOAT,false,12,0);
       particles.set(samples,vao);
     }
     gl.bindVertexArray(particles.get(samples));gl.uniform1f(params.points,1);
+    gl.uniform1f(params.seconds,clock);gl.uniform1f(params.emphasis,Math.max(0,1-(flow.time-selectionTime)/1250));
     gl.uniform1f(params.assembly,progress);gl.uniform1f(params.density,ratio*clamp(width/samples.size,.63,1.56));
     if(progress<.69)gl.disable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);gl.depthMask(false);
@@ -250,7 +276,7 @@ const space = (() => {
       for(const c of [surface,surround]){c.width=overlay.width;c.height=overlay.height}
       backdrop.setTransform(ratio,0,0,ratio,0,0);
     }
-    initTerrain();progress=lens?.[7]??1;
+    initTerrain();
     const features=maps[id].features;
     const tall=w/h<1.25;
     const size=Math.min(w*(tall?.71:.75),h*1.36);
@@ -281,9 +307,10 @@ const space = (() => {
       }
     }
     camera={project,height,features};
-    if(gl){surface.hidden=false;upload(features);paint(false,!!lens?.[6])}
+    terrainLayers.push({id,view,features,transform,project,height,focus});
+    if(gl){surface.hidden=false}
     else{
-      dust.cpu(ctx,features,project,mix,progress,width);
+      dust.cpu(ctx,features,project,mix,1,width);
       for(const f of features)if(f[1])marks.push([...project(f[2],height(f)),f]);
     }
     if(lens){camera=null;return []}
@@ -304,7 +331,55 @@ const space = (() => {
     for(const [px,py,d] of marks){const e=(px-x)**2+(py-y)**2;if(e<dist){hit=d;dist=e}}
     return hit;
   }
-  function refresh(){cancelAnimationFrame(ticket);ticket=requestAnimationFrame(()=>{clean();frame?.()})}
+  function drawTerrain(c,elapsed){
+    clock=elapsed/1000;
+    progress=clamp((elapsed-startTime)/2350,0,1);
+    for(const [i,layer] of terrainLayers.entries()){
+      const {features,project,height,focus}=layer;
+      transform=layer.transform;
+      if(gl){upload(features);paint(false,i>0)}
+      const {width}=transform;
+      c.save();c.globalCompositeOperation='source-over';
+      const mist=1-flight.ease(progress/.67);
+      // Perimeter currents trace the supplied rings while the surface gathers.
+      if(mist>0||!gl){
+        c.lineWidth=.8;c.globalAlpha=.29*mist+.06;c.setLineDash([2,4,9,6]);c.lineDashOffset=-clock*18;
+        for(const f of features){
+          if(!f[1])continue;
+          const z=height(f);c.strokeStyle=z>0?blue:rose;
+          for(const ring of f[4]){
+            c.beginPath();for(const idx of ring)c.lineTo(...project(f[3][idx]));c.closePath();c.stroke();
+          }
+        }
+      }
+      c.setLineDash([]);
+      for(const f of features){
+        if(!f[1])continue;
+        const [u,v]=f[2],z=height(f),col=z>0?blue:rose;
+        const t=(clock*.28+Math.abs(u*.0013+v*.0007))%1;
+        const at=project(f[2],z*t*flight.ease((progress-.33)/.67));
+        c.globalAlpha=Math.sin(t*Math.PI)*.64;
+        flight.glow(c,...at,mobile()?2.6:4.8,col);
+        if(focus.includes(f[0])){
+          const [x,y]=project(f[2],z);const phase=((elapsed-selectionTime)/1680)%1;
+          c.globalAlpha=1-phase;c.strokeStyle='#dbf5ff';c.lineWidth=1.6;
+          c.beginPath();c.ellipse(x,y,8+phase*width*.055,5+phase*width*.022,0,0,Math.PI*2);c.stroke();
+          flight.glow(c,x,y,11+phase*12,col);
+        }
+      }
+      c.restore();
+    }
+  }
+  function renderFrame(){
+    clean();terrainLayers=[];frame?.();
+    const next=terrainLayers.map(l=>l.view+':'+l.id).join('/');
+    if(next!==signature){signature=next;startTime=flow.running?flow.time:flow.time-2350}
+    if(!next)return;
+    const focus=terrainLayers.map(l=>l.focus.join(',')).join('/');
+    if(focus!==selectedId){selectionTime=flow.time;selectedId=focus}
+    flow.add([0,0,w,h],null,'none',drawTerrain,true);
+  }
+  function refresh(){cancelAnimationFrame(ticket);ticket=requestAnimationFrame(renderFrame)}
   function turn(dx,dy){angle+=dx;pitch=clamp(pitch+dy,-35,58);refresh()}
   function reset(){angle=pitch=0;zoom=1;refresh()}
   function locate(e){const r=overlay.getBoundingClientRect();return [(e.clientX-r.x)*w/r.width,(e.clientY-r.y)*h/r.height]}
@@ -321,7 +396,8 @@ const space = (() => {
     cancelAnimationFrame(ticket);drag=null;custom=handlers;frame=fn;
     if(!preserve){angle=pitch=0;zoom=1}
     overlay.setAttribute('aria-label', 'Interactive projection. Drag to turn, use arrows to orbit, Home to reset. Open Menu for data tables.');
-    overlay.style.maskImage='none';overlay.hidden=!fn;clean();fn?.();
+    overlay.style.maskImage='none';overlay.hidden=!fn;
+    if(fn)renderFrame();else{clean();terrainLayers=[]}
   }
   return {network,relief,mount,resize,reset,refresh,ctx,closest,mark:(...m)=>marks.push(m),get yaw(){return angle},get pitch(){return pitch},get zoom(){return zoom},get width(){return w},get height(){return h},get gpu(){return !!gl}};
 })();
